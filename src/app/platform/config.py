@@ -102,6 +102,10 @@ class Settings(BaseSettings):
         ),
     )
 
+    # --- HTTP API (worker `api`): редактор поискового фильтра TimoCom ---
+    api_host: str = Field(default="0.0.0.0", description="Хост uvicorn для процесса api.")  # noqa: S104
+    api_port: int = Field(default=8000, description="Порт uvicorn для процесса api.")
+
     @model_validator(mode="after")
     def _require_runtime_fields(self) -> Self:
         if not self.database_url:

@@ -6,21 +6,25 @@
 ## Контексты
 
 Доменное ядро (shared model) перенесено: агрегаты `OfferContext` и `Thread` с
-доменными событиями (`src/domain`). Перенесён первый контекст приложения —
-`timocom`: ACL-источник офферов с биржи TimoCom. Он публикует офферы в домен
-(`create_offer`), а его события ингеста (`OfferContextCreated`, `ThreadCreated`)
-уходят в шину (ADR-0008). Остальные контексты (`email` / `negotiation` /
-`telegram` / `api`) и их отношения добавляются по шагам переноса.
+доменными событиями (`src/domain`). Перенесён контекст `timocom` — ACL-источник
+офферов с биржи: публикует офферы в домен (`create_offer`), его события ингеста
+(`OfferContextCreated`, `ThreadCreated`) уходят в шину (ADR-0008). Поисковый
+фильтр биржи редактирует `api` — HTTP-интерфейс конфигурации того же контекста
+(не отдельный контекст с общей БД): пишет синглтон `timocom_search_filters`,
+который читает поллер. Остальные контексты (`email` / `negotiation` / `telegram`)
+и их отношения добавляются по шагам переноса.
 
 ## Диаграмма
 ```mermaid
 %% Узлы = bounded contexts; рёбра = тип DDD-отношения
 %% (Customer/Supplier, Conformist, ACL, Published Language, ...).
 graph LR
+    api["api (HTTP-редактор фильтра)"]
     timocom["timocom (ACL-источник офферов)"]
     core["freight-negotiation (доменное ядро)"]
     bus(["шина domain_events"])
 
+    api -- "пишет timocom_search_filters" --> timocom
     timocom -- "ACL: wire-JSON → домен" --> core
     timocom -- "Published Language" --> bus
 ```
