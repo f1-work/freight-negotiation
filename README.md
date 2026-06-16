@@ -7,11 +7,11 @@ Gmail-ящик, каждое входящее письмо анализируе�
 карточке).
 
 > Проект переносится поэтапно. Перенесено: каркас (зависимости, dev-инфраструктура
-> PostgreSQL + Redis) и доменный слой `src/domain` — агрегаты `OfferContext` и
-> `Thread`, value objects, события, доменные сервисы (чистая модель без
-> инфраструктуры, под юнит-тестами). Персистентность, шина событий и контексты
-> приложения (timocom/email/negotiation/telegram/api) добавляются в следующих
-> коммитах; разделы README и `ARCHITECTURE.md` растут вместе с кодом.
+> PostgreSQL + Redis), доменный слой `src/domain` (агрегаты `OfferContext`/`Thread`,
+> value objects, события, сервисы) и платформа `src/app/platform` (config,
+> логирование, async-движок БД + `session_scope`). Персистентность, шина событий и
+> контексты приложения (timocom/email/negotiation/telegram/api) добавляются в
+> следующих коммитах; разделы README и `ARCHITECTURE.md` растут вместе с кодом.
 
 ## Стек
 
