@@ -57,6 +57,18 @@ application-слой забирает события через `pull_events` и
   use case (commit-on-success / rollback-on-error); репозитории получают сессию
   снаружи и сами её не открывают (ADR-0002).
 
+## Модель данных
+
+Источник истины схемы — миграции alembic (`alembic/versions/`); ORM-модели —
+в `app/platform/persistence/models.py`. Пять таблиц ядра: `offer_contexts`,
+`threads`, `messages`, `negotiation_analyses` (представление агрегатов и сущностей
+домена) и `outbox` (транзакционная публикация событий, ADR-0006).
+
+ORM — это не домен: мапперы переводят домен ↔ строки. Ключевые решения схемы: имена
+констрейнтов через `NAMING_CONVENTION` (ADR-0001); audit-колонки `created_at` /
+`updated_at` на каждой таблице (ADR-0003); составные value object'ы как `JSONB`
+(ADR-0004); доменные `StrEnum` как native PostgreSQL `ENUM` (ADR-0005).
+
 ## Разделы (заполняются по мере кода)
 
 - **Компоненты** — модули `app` / `domain` и их ответственность.

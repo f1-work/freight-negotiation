@@ -9,7 +9,11 @@ Architecture Decision Records. **Читать по тегам**, а не под�
 
 | ID | Решение | Статус | Теги | Контексты |
 |----|---------|--------|------|-----------|
+| [0001](0001-alembic-naming-convention.md) | Стабильные имена констрейнтов через `NAMING_CONVENTION` | accepted | `infrastructure` `db` `alembic` `migrations` `sqlalchemy` | `freight-negotiation` |
 | [0002](0002-unit-of-work-session-scope.md) | Транзакцией владеет `session_scope`; репозитории сессию не открывают | accepted | `infrastructure` `db` `unit-of-work` `sqlalchemy` `ports-and-adapters` | `freight-negotiation` |
+| [0003](0003-audit-columns-on-every-table.md) | Аудит-колонки `created_at` / `updated_at` на каждой ORM-таблице | accepted | `infrastructure` `db` `orm` `observability` `audit` | `freight-negotiation` |
+| [0004](0004-value-objects-as-jsonb.md) | Value object'ы хранятся как JSONB-документы в ORM | accepted | `infrastructure` `db` `orm` `value-objects` `jsonb` `postgresql` | `freight-negotiation` |
+| [0005](0005-domain-strenum-as-native-pg-enum.md) | Доменные `StrEnum` — как native PostgreSQL `ENUM` | accepted | `infrastructure` `db` `orm` `enums` `postgresql` | `freight-negotiation` |
 | [0006](0006-domain-events-via-outbox-serialization.md) | Доменные события — через outbox-сериализацию `(event_type, payload)` | accepted | `outbox` `events` `published-language` `evolution` `domain` | `freight-negotiation` |
 | [0016](0016-offer-born-on-hold-our-price-gate.md) | Новый оффер рождается на паузе; снятие паузы требует `our_price` | accepted | `offer` `hold` `pricing` `domain` | `freight-negotiation` |
 | [0018](0018-offer-lifecycle-and-verdict-projection.md) | Две оси состояния оффера: `lifecycle` + проекция `last_verdict` | accepted | `offer` `lifecycle` `verdict` `domain` | `freight-negotiation` |
