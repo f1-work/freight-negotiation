@@ -104,13 +104,19 @@ ORM — это не домен: мапперы (`app/platform/persistence/mapper
   из той же точки (same-origin). Тонкая граница: Pydantic-схема валидирует
   wire-формат на входе, доступ к данным — через репозиторий timocom. Доменных событий
   не публикует и не потребляет.
-- `email` — Gmail-шлюз (ACL-адаптер, ADR-0011): домен про Gmail не знает. Приём
-  (перенесён): инкрементальное чтение входящих через History API (watermark в Redis,
+- `email` — Gmail-шлюз (ACL-адаптер, ADR-0011): домен про Gmail не знает. Приём:
+  инкрементальное чтение входящих через History API (watermark в Redis,
   full-resync при протухании), двухстадийная очистка тела (Stage 1 — Gmail-маппер,
   Stage 2 — вычитание известного прошлого треда), гард self-ingest, сохранение
   raw+cleaned в `gmail_inbound_raw` для replay, и доменный `MessageProcessingService`
-  (дедуп; входящее не создаёт `Thread`). Отправка (welcome, ответы цепочкой) —
-  следующим шагом.
+  (дедуп; входящее не создаёт `Thread`). Отправка двумя ролями-consumer'ами над тем
+  же стримом: `email_core` заводит welcome на `ThreadCreated` и инициирует
+  ответ-цепочку на `MessageAddedToThread(OUTBOUND)` (RFC `In-Reply-To`/`References`
+  по `Message-ID` входящего), `email_outbound` шлёт письмо через Gmail с
+  `SETNX`-гардом от дабл-сенда. Отправка неидемпотентна, поэтому «send» и применение
+  результата к `Thread` разнесены интеграционными событиями `OutboundMessage*`
+  (прямой `XADD`, не доменный outbox). Consumer-группы заводит
+  `scripts/init_streams.py` на хвосте стрима до старта продюсеров (ADR-0008).
 
 ## Разделы (заполняются по мере кода)
 

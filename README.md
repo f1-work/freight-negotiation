@@ -16,11 +16,14 @@ Gmail-ящик, каждое входящее письмо анализируе�
 > outbox-релэй (`FOR UPDATE SKIP LOCKED`) → Redis Stream → потребитель с DLQ
 > (ADR-0008), контекст `timocom`: ACL-клиент биржи, маппер wire-JSON → домен, тик
 > синхронизации с дедупом и воркер-поллер, контекст `api`: FastAPI-редактор
-> поискового фильтра TimoCom (`GET`/`PUT /api/filters/` + HTML-редактор), и приём
-> писем контекста `email`: Gmail-шлюз (ACL, ADR-0011) — History API, двухстадийная
-> очистка тела, `gmail_inbound_raw` для replay, доменная обработка входящих.
-> Отправка писем и остальные контексты (negotiation/telegram) добавляются в
-> следующих коммитах; разделы README и `ARCHITECTURE.md` растут вместе с кодом.
+> поискового фильтра TimoCom (`GET`/`PUT /api/filters/` + HTML-редактор), и
+> контекст `email`: Gmail-шлюз (ACL, ADR-0011) — приём (History API, двухстадийная
+> очистка тела, `gmail_inbound_raw` для replay, доменная обработка входящих) и
+> отправка (welcome на `ThreadCreated`, ответы цепочкой; роли-consumer'ы
+> `email_core`/`email_outbound`, интеграционные события `OutboundMessage*`,
+> `scripts/init_streams.py` для consumer-групп). Контексты negotiation/telegram
+> добавляются в следующих коммитах; разделы README и `ARCHITECTURE.md` растут
+> вместе с кодом.
 
 ## Стек
 
