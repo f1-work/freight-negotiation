@@ -56,6 +56,12 @@ application-слой забирает события через `pull_events` и
 - `db` — асинхронный SQLAlchemy-движок и `session_scope`: одна транзакция на
   use case (commit-on-success / rollback-on-error); репозитории получают сессию
   снаружи и сами её не открывают (ADR-0002).
+- `persistence` — ORM-модели, мапперы домен ↔ строки и репозитории
+  (`OfferContextRepository`, `SqlAlchemyThreadRepository`). Репозиторий делает
+  UPSERT агрегата и той же транзакцией пишет его события (`pull_events`) в
+  `outbox` (ADR-0006); write-пути берут row-lock `FOR UPDATE` (ADR-0017).
+- `events` — сериализация доменных событий в строки outbox (write-сторона,
+  ADR-0006); пара `(event_type, payload)` — стабильный wire-контракт.
 
 ## Модель данных
 
@@ -64,10 +70,16 @@ application-слой забирает события через `pull_events` и
 `threads`, `messages`, `negotiation_analyses` (представление агрегатов и сущностей
 домена) и `outbox` (транзакционная публикация событий, ADR-0006).
 
-ORM — это не домен: мапперы переводят домен ↔ строки. Ключевые решения схемы: имена
-констрейнтов через `NAMING_CONVENTION` (ADR-0001); audit-колонки `created_at` /
-`updated_at` на каждой таблице (ADR-0003); составные value object'ы как `JSONB`
-(ADR-0004); доменные `StrEnum` как native PostgreSQL `ENUM` (ADR-0005).
+ORM — это не домен: мапперы (`app/platform/persistence/mappers.py`) переводят
+домен ↔ строки. Ключевые решения схемы: имена констрейнтов через
+`NAMING_CONVENTION` (ADR-0001); audit-колонки `created_at` / `updated_at` на
+каждой таблице (ADR-0003); составные value object'ы как `JSONB` (ADR-0004);
+доменные `StrEnum` как native PostgreSQL `ENUM` (ADR-0005).
+
+Репозитории тестируются на реальном PostgreSQL (`tests/infrastructure/`): чистая
+схема через alembic на сессию pytest, `TRUNCATE` между тестами — чтобы ловить
+поведение `JSONB`, native `ENUM`, `ON CONFLICT` и `FOR UPDATE`, а не его
+имитацию (ADR-0009).
 
 ## Разделы (заполняются по мере кода)
 

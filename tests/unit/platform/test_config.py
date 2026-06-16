@@ -18,6 +18,9 @@ def test_database_url_is_required(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_defaults_applied_with_database_url(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    # TEST_DATABASE_URL присутствует в окружении инфра-тестов и CI — снимаем,
+    # чтобы проверить именно дефолт поля (None), а не подхваченное значение.
+    monkeypatch.delenv("TEST_DATABASE_URL", raising=False)
     settings = Settings(
         _env_file=None,
         database_url="postgresql+asyncpg://app:app@localhost/db",

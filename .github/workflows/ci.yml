@@ -10,6 +10,24 @@ jobs:
   checks:
     runs-on: ubuntu-latest
 
+    # Инфраструктурные тесты (tests/infrastructure/) идут на реальном PostgreSQL
+    # (ADR-0009). POSTGRES_DB сразу = тестовая БД: фикстура db_engine накатывает
+    # на неё схему через alembic.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: freight_negotiation_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d freight_negotiation_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - uses: actions/checkout@v6
 
@@ -33,4 +51,9 @@ jobs:
         run: uv run mypy src
 
       - name: Тесты
+        # DATABASE_URL обязателен валидатору конфига; TEST_DATABASE_URL — для
+        # инфраструктурных фикстур. Обе указывают на service-контейнер выше.
+        env:
+          DATABASE_URL: postgresql+asyncpg://app:app@localhost:5432/freight_negotiation_test
+          TEST_DATABASE_URL: postgresql+asyncpg://app:app@localhost:5432/freight_negotiation_test
         run: uv run pytest -q
