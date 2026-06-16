@@ -4,7 +4,11 @@
 КОНТРАКТЫ СОБЫТИЙ между ними. Любой ресерч начинается отсюда.
 
 ## Контексты
-_(пусто; заполняется по мере создания домена)_
+
+Доменное ядро (shared model) перенесено: агрегаты `OfferContext` и `Thread` с
+доменными событиями (`src/domain`). Ограниченные контексты приложения
+(`timocom` / `email` / `negotiation` / `telegram` / `api`) и их отношения
+добавляются по шагам переноса.
 
 ## Диаграмма
 ```mermaid
@@ -15,11 +19,27 @@ graph LR
 ```
 
 ## Контракты событий
-_(версионированные события на границах; пусто на старте)_
 
-| Событие | Версия | Издатель (контекст) | Подписчик(и) | Полезная нагрузка |
-|---------|--------|---------------------|--------------|-------------------|
-| — | — | — | — | — |
+Первая редакция published-language. События определены в `src/domain/events.py`,
+копятся в `AggregateRoot._domain_events`, выгружаются через `pull_events()`.
+Сериализация на запись и обратное чтение фиксируют wire-формат `(event_type,
+payload)` (ADR-0006). Внешних подписчиков пока нет — издатели (application-контексты,
+владеющие записью агрегата) приедут на следующих шагах, но контракт уже зафиксирован.
+
+Поле `occurred_at` (ISO-8601, UTC) присутствует в каждом payload и в таблице ниже не
+перечисляется — оно общее.
+
+| Событие | Версия | Издатель | Подписчик(и) | Полезная нагрузка (поверх `occurred_at`) |
+|---------|--------|----------|--------------|------------------------------------------|
+| `ThreadCreated`            | v1 | `freight-negotiation` | — | `thread_id`, `offer_id` |
+| `ThreadExternalIdSet`      | v1 | `freight-negotiation` | — | `thread_id`, `external_thread_id` |
+| `MessageAddedToThread`     | v1 | `freight-negotiation` | — | `thread_id`, `message_id` |
+| `NegotiationAnalysisAdded` | v1 | `freight-negotiation` | — | `thread_id`, `analysis_id`, `status` (`AnalysisVerdict`) |
+| `OfferContextCreated`      | v1 | `freight-negotiation` | — | `offer_id` |
+| `OfferLifecycleChanged`    | v1 | `freight-negotiation` | — | `offer_id`, `old_lifecycle`, `new_lifecycle` (`OfferLifecycle`) |
+| `OfferLastVerdictChanged`  | v1 | `freight-negotiation` | — | `offer_id`, `old_verdict?`, `new_verdict` (`AnalysisVerdict`) |
+| `OfferOurPriceChanged`     | v1 | `freight-negotiation` | — | `offer_id`, `old_price`, `new_price` (`OfferContextPrice`) |
+| `OfferContextHoldChanged`  | v1 | `freight-negotiation` | — | `offer_id`, `old_hold` (bool), `new_hold` (bool) |
 
 > Правило DDD (PERMANENT): между контекстами — только события/ACL, без прямых
 > вызовов и без общей БД.
