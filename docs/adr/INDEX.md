@@ -15,7 +15,9 @@ Architecture Decision Records. **Читать по тегам**, а не под�
 | [0004](0004-value-objects-as-jsonb.md) | Value object'ы хранятся как JSONB-документы в ORM | accepted | `infrastructure` `db` `orm` `value-objects` `jsonb` `postgresql` | `freight-negotiation` |
 | [0005](0005-domain-strenum-as-native-pg-enum.md) | Доменные `StrEnum` — как native PostgreSQL `ENUM` | accepted | `infrastructure` `db` `orm` `enums` `postgresql` | `freight-negotiation` |
 | [0006](0006-domain-events-via-outbox-serialization.md) | Доменные события — через outbox-сериализацию `(event_type, payload)` | accepted | `outbox` `events` `published-language` `evolution` `domain` | `freight-negotiation` |
+| [0009](0009-repository-tests-on-real-postgres.md) | Тесты репозиториев — на реальном PostgreSQL: схема per session + `TRUNCATE` per test | accepted | `tests` `infrastructure` `db` `postgresql` `alembic` `pytest` | `freight-negotiation` |
 | [0016](0016-offer-born-on-hold-our-price-gate.md) | Новый оффер рождается на паузе; снятие паузы требует `our_price` | accepted | `offer` `hold` `pricing` `domain` | `freight-negotiation` |
+| [0017](0017-offer-concurrent-writers-row-lock.md) | Конкурентные писатели `OfferContext` сериализуются row-lock'ом `FOR UPDATE` | accepted | `offer` `concurrency` `locking` `postgresql` `domain` | `freight-negotiation` |
 | [0018](0018-offer-lifecycle-and-verdict-projection.md) | Две оси состояния оффера: `lifecycle` + проекция `last_verdict` | accepted | `offer` `lifecycle` `verdict` `domain` | `freight-negotiation` |
 
 > Записывать сюда может человек вручную или /document-release в режиме

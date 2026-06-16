@@ -9,10 +9,12 @@ Gmail-ящик, каждое входящее письмо анализируе�
 > Проект переносится поэтапно. Перенесено: каркас (зависимости, dev-инфраструктура
 > PostgreSQL + Redis), доменный слой `src/domain` (агрегаты `OfferContext`/`Thread`,
 > value objects, события, сервисы), платформа `src/app/platform` (config, логирование,
-> async-движок БД + `session_scope`) и ORM-схема: модели пяти таблиц + начальная
-> миграция `0001_initial`. Репозитории и мапперы, шина событий и контексты приложения
-> (timocom/email/negotiation/telegram/api) добавляются в следующих коммитах; разделы
-> README и `ARCHITECTURE.md` растут вместе с кодом.
+> async-движок БД + `session_scope`), ORM-схема (модели пяти таблиц + миграция
+> `0001_initial`) и слой персистентности: мапперы домен ↔ строки, репозитории офферов
+> и тредов (UPSERT + запись событий в outbox, ADR-0006; row-lock `FOR UPDATE`,
+> ADR-0017) с тестами на реальном PostgreSQL (ADR-0009). Шина событий и контексты
+> приложения (timocom/email/negotiation/telegram/api) добавляются в следующих
+> коммитах; разделы README и `ARCHITECTURE.md` растут вместе с кодом.
 
 ## Стек
 
@@ -39,5 +41,10 @@ uv run ruff format --check src tests scripts
 uv run mypy src
 ```
 
+Инфраструктурным тестам (`tests/infrastructure/`) нужен запущенный PostgreSQL и
+переменная `TEST_DATABASE_URL` (в `.env.example` уже задана); они накатывают
+схему через alembic на отдельную БД `freight_negotiation_test` (ADR-0009). Без
+поднятого `docker compose` эти тесты упадут с понятным сообщением.
+
 То же гоняет CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) на каждый
-push/PR.
+push/PR — там PostgreSQL поднимается service-контейнером.
