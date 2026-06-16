@@ -12,6 +12,8 @@ from __future__ import annotations
 import html
 from datetime import date
 
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
 from domain.aggregates import OfferContext
 from domain.value_objects import (
     AnalysisVerdict,
@@ -22,6 +24,13 @@ from domain.value_objects import (
 )
 
 DASH = "—"
+
+# callback_data ряда управления карточкой: "<action>:<offer_id>". Резолв оффера —
+# по offer_id (тред 1:1 оффер), парсинг — в app/telegram/updates.py (ADR-0015).
+HOLD_ACTION = "hold"
+MANUAL_ACTION = "manual"
+ACCEPT_ACTION = "accept"
+DECLINE_ACTION = "decline"
 
 # Отображение двух осей состояния (ADR-0018): терминальный lifecycle
 # перекрывает вердикт; нет ни того, ни другого — оффер «новый».
@@ -188,6 +197,35 @@ def _contact_block(offer: OfferContext) -> list[str]:
     name = _esc(f"{c.first_name} {c.last_name}")
     tail = f" · {_esc(c.email)}" if c.email else ""
     return ["👤 <b>Контакт</b>", f"  {name}{tail}"]
+
+
+def build_offer_controls_markup(
+    offer: OfferContext,
+    *,
+    manual_pending: bool = False,
+) -> InlineKeyboardMarkup:
+    """Ряд кнопок управления на карточке: ``[✅][❌][⏸/▶][✉️]`` (ADR-0015).
+
+    ✅ — принять (ACCEPTED), ❌ — отклонить (DECLINED); оба слева от Hold и
+    **скрыты** после завершения переговоров (`offer.lifecycle.is_terminal`) —
+    защита от стейл-флипа (ADR-0014). ⏸ — поставить на паузу, ▶ — снять (по
+    `offer.on_hold`). ✉️ — ручной запуск анализа (ADR-0013); `manual_pending`
+    подменяет его на ⏳ на время полёта.
+    """
+    hold_icon = "▶️" if offer.on_hold else "⏸️"
+    manual_icon = "⏳" if manual_pending else "✉️"
+    offer_id = str(offer.id.value)
+    row: list[InlineKeyboardButton] = []
+    if not offer.lifecycle.is_terminal:
+        row += [
+            InlineKeyboardButton(text="✅", callback_data=f"{ACCEPT_ACTION}:{offer_id}"),
+            InlineKeyboardButton(text="❌", callback_data=f"{DECLINE_ACTION}:{offer_id}"),
+        ]
+    row += [
+        InlineKeyboardButton(text=hold_icon, callback_data=f"{HOLD_ACTION}:{offer_id}"),
+        InlineKeyboardButton(text=manual_icon, callback_data=f"{MANUAL_ACTION}:{offer_id}"),
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=[row])
 
 
 def render_offer_card(offer: OfferContext) -> str:

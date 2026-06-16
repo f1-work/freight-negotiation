@@ -22,12 +22,16 @@ ADR-0011): домен про Gmail не знает. Приём: входящие
 (INBOUND) зовёт OpenAI (порт `NegotiationAnalyzer`), пишет `NegotiationAnalysis`
 и по send-policy — авто-ответ; гейт `on_hold`, send-time re-check, авто-Hold
 (ADR-0013/0014); применяет вердикт к офферу (`NegotiationAnalysisAdded`) и слушает
-ручной ✉️ (`ManualAnalysisRequested`). Перенесено зеркало контекста `telegram`
-(ACL, ADR-0012, send-only): подписывается на доменные события и отражает их в
-форумную супергруппу — топик+карточка на тред (`ThreadCreated`), лента переписки
-(`MessageAddedToThread`), сводки анализа и отказы отправки в System-топик; связи
-«тред↔топик↔карточка» и «сообщение↔зеркало» — в `telegram_links` /
-`telegram_message_links`. Управление (кнопки, приём команд) — следующим шагом.
+ручной ✉️ (`ManualAnalysisRequested`). Перенесён контекст `telegram`
+(ACL, ADR-0012/0015): зеркало + управление. Зеркало (send-only) отражает доменные
+события в форумную супергруппу — топик+карточка на тред (`ThreadCreated`), лента
+переписки (`MessageAddedToThread`), сводки анализа и отказы отправки в System-топик;
+связи «тред↔топик↔карточка» и «сообщение↔зеркало» — в `telegram_links` /
+`telegram_message_links`. Управление (ADR-0015, polling `system`-бота): ряд кнопок
+карточки `[✅][❌][⏸/▶][✉️]` — терминальные вердикты/Hold через агрегат, ✉️ публикует
+`ManualAnalysisRequested`; гигиена топиков и «число → `our_price`» — app-политика на
+входе апдейта; на `Offer*Changed` правит заголовок/карточку/кнопки и пишет в
+System-топик; закрытие топика — на кнопке ❌.
 
 ## Диаграмма
 ```mermaid
@@ -50,8 +54,9 @@ graph LR
     bus -- "подписка email_core / email_outbound" --> email
     bus -- "подписка negotiation / negotiation_manual" --> negotiation
     negotiation -- "ACL: LLM → анализ + авто-ответ; вердикт+авто-Hold → оффер" --> core
-    bus -- "подписка telegram" --> telegram
-    telegram -- "ACL: события → форум (read-only домен)" --> core
+    bus -- "подписка telegram (зеркало + Offer*Changed)" --> telegram
+    telegram -- "ACL: callback → оффер (Hold/вердикт/our_price)" --> core
+    telegram -- "ManualAnalysisRequested (✉️)" --> bus
 ```
 
 ## Контракты событий
@@ -66,9 +71,8 @@ Redis Stream `domain_events`, потребители читают их consumer-
 `MessageAddedToThread` (+ авто-Hold выхода) и применение вердикта к офферу на
 `NegotiationAnalysisAdded`; `telegram` (зеркало) — топик+карточка на
 `ThreadCreated`, лента на `MessageAddedToThread`, System-сводка на
-`NegotiationAnalysisAdded`. На события смены состояния оффера
-(`Offer*Changed`) telegram подпишется со стороны управления (правка карточки) —
-пока их клетки пусты.
+`NegotiationAnalysisAdded`, и (управление, ADR-0015) правка заголовка/карточки/
+кнопок + System-лог на `Offer*Changed`; издаёт `ManualAnalysisRequested` (кнопка ✉️).
 
 Поле `occurred_at` (ISO-8601, UTC) присутствует в каждом payload и в таблице ниже не
 перечисляется — оно общее.
@@ -80,10 +84,10 @@ Redis Stream `domain_events`, потребители читают их consumer-
 | `MessageAddedToThread`     | v1 | `email` | `email` (`email_core`), `negotiation`, `telegram` | `thread_id`, `message_id` |
 | `NegotiationAnalysisAdded` | v1 | `freight-negotiation` | `negotiation` (`OfferVerdictApplier`), `telegram` (System-сводка) | `thread_id`, `analysis_id`, `status` (`AnalysisVerdict`) |
 | `OfferContextCreated`      | v1 | `timocom` | — | `offer_id` |
-| `OfferLifecycleChanged`    | v1 | `freight-negotiation` | — | `offer_id`, `old_lifecycle`, `new_lifecycle` (`OfferLifecycle`) |
-| `OfferLastVerdictChanged`  | v1 | `freight-negotiation` | — | `offer_id`, `old_verdict?`, `new_verdict` (`AnalysisVerdict`) |
-| `OfferOurPriceChanged`     | v1 | `freight-negotiation` | — | `offer_id`, `old_price`, `new_price` (`OfferContextPrice`) |
-| `OfferContextHoldChanged`  | v1 | `freight-negotiation` | — | `offer_id`, `old_hold` (bool), `new_hold` (bool) |
+| `OfferLifecycleChanged`    | v1 | `freight-negotiation` | `telegram` (заголовок + снятие ✅/❌ + System-лог) | `offer_id`, `old_lifecycle`, `new_lifecycle` (`OfferLifecycle`) |
+| `OfferLastVerdictChanged`  | v1 | `freight-negotiation` | `telegram` (заголовок + System-лог hold-trigger) | `offer_id`, `old_verdict?`, `new_verdict` (`AnalysisVerdict`) |
+| `OfferOurPriceChanged`     | v1 | `freight-negotiation` | `telegram` (карточка + System-лог) | `offer_id`, `old_price`, `new_price` (`OfferContextPrice`) |
+| `OfferContextHoldChanged`  | v1 | `freight-negotiation` | `telegram` (кнопки карточки + System-лог) | `offer_id`, `old_hold` (bool), `new_hold` (bool) |
 
 ### Интеграционные события email-канала (вне доменного outbox)
 
@@ -104,12 +108,12 @@ outbox/сериализатор НЕ попадают, иначе домен и 
 Команда-императив «прогнать анализ сейчас» (кнопка ✉️), а не доменный факт: едет по
 тому же стриму прямым `XADD`, в доменный outbox не попадает (ADR-0013, по образцу
 `OutboundMessage*`). Защита от дабл-сенда — Redis-замок `manual_analysis:<thread_id>`
-(берёт издатель до `XADD`, снимает потребитель). Издатель (`telegram`, кнопка ✉️)
-приедет на шаге telegram — пока у события только потребители.
+(берёт издатель до `XADD`, снимает потребитель). Издатель — `telegram` (кнопка ✉️
+на карточке оффера, ADR-0015).
 
 | Событие | Издатель (роль) | Подписчик(и) (роль) | Полезная нагрузка (поверх `occurred_at`) |
 |---------|-----------------|---------------------|------------------------------------------|
-| `ManualAnalysisRequested` | `telegram` (✉️; позже) | `negotiation` (`negotiation_manual` — анализ без гейта), `email` (`email_core` — переотправка welcome, если переписка не началась) | `thread_id` |
+| `ManualAnalysisRequested` | `telegram` (кнопка ✉️) | `negotiation` (`negotiation_manual` — анализ без гейта), `email` (`email_core` — переотправка welcome, если переписка не началась) | `thread_id` |
 
 > Правило DDD (PERMANENT): между контекстами — только события/ACL, без прямых
 > вызовов и без общей БД.
