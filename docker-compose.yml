@@ -1,0 +1,41 @@
+# Dev-инфраструктура: postgres + redis. Процессы приложения на этом этапе
+# запускаются на хосте (uv run ...). Полный стек в контейнерах (профиль app:
+# миграции, init-streams, воркеры, api) появится на финальном шаге переноса.
+#
+# Порты публикуются только на localhost хоста. Внутри dev-стека адреса берутся
+# из .env (localhost).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: freight_negotiation_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: freight_negotiation
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/10-init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d freight_negotiation"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: freight_negotiation_redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
