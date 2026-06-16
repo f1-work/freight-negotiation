@@ -1,0 +1,501 @@
+{
+  "objectType": "freightOffersResponse",
+  "meta": {
+    "requestId": "ETTnX9VATHet7XiEUt4i5g",
+    "responseTimestamp": "2026-06-08T15:23:23.339871586Z"
+  },
+  "payload": [
+    {
+      "objectType": "freightOffer",
+      "closedFreightExchangeSetting": null,
+      "contactPerson": null,
+      "creationDateTime": "2026-05-12T06:41:09Z",
+      "customer": null,
+      "deeplink": "https://ws-test.timocom.com/tcconnect/ws_v2/dummy/deeplink/cargooffers/view/u5TOQLkKQamQWMz3oJ-fKw",
+      "excludedCustomers": [],
+      "id": "u5TOQLkKQamQWMz3oJ-fKw",
+      "internalRemark": null,
+      "logisticsDocumentTypes": [],
+      "publicRemark": "Public Remarks!",
+      "trackable": false,
+      "useMessenger": false,
+      "vehicleProperties": {
+        "body": [
+          "VAN_CAR",
+          "CURTAIN_SIDER"
+        ],
+        "bodyProperty": [],
+        "equipment": [
+          "ESCORT_VEHICLE_TYPE_3",
+          "ADR_EQUIPMENT_SET"
+        ],
+        "loadSecuring": [],
+        "swapBody": [
+          "FORTY_FEET_CONTAINER"
+        ],
+        "type": [
+          "TRAILER"
+        ]
+      },
+      "acceptQuotes": true,
+      "additionalInformation": [],
+      "distance_km": 1524,
+      "freightDescription": "5 Paletten",
+      "length_m": 13.6,
+      "loadingPlaces": [
+        {
+          "loadingType": "LOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Berlin",
+            "country": "DE",
+            "geoCoordinate": {
+              "longitude": 13.37695,
+              "latitude": 52.51614
+            },
+            "geocoded": true,
+            "postalCode": "10110"
+          },
+          "startTime": "09:00",
+          "endTime": "18:00",
+          "earliestLoadingDate": "2026-05-12",
+          "latestLoadingDate": "2026-06-11"
+        },
+        {
+          "loadingType": "UNLOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Roma",
+            "country": "IT",
+            "geoCoordinate": {
+              "longitude": 12.45123,
+              "latitude": 41.82393
+            },
+            "geocoded": true,
+            "postalCode": "00144"
+          },
+          "startTime": null,
+          "endTime": null,
+          "earliestLoadingDate": null,
+          "latestLoadingDate": null
+        }
+      ],
+      "paymentDueWithinDays": null,
+      "price": {
+        "amount": 950.0,
+        "currency": "EUR"
+      },
+      "weight_t": 24.33
+    },
+    {
+      "objectType": "freightOffer",
+      "closedFreightExchangeSetting": null,
+      "contactPerson": null,
+      "creationDateTime": "2026-05-12T07:09:55Z",
+      "customer": null,
+      "deeplink": "https://ws-test.timocom.com/tcconnect/ws_v2/dummy/deeplink/cargooffers/view/UKhPTex3TOGkQI0PXQMVmw",
+      "excludedCustomers": [],
+      "id": "UKhPTex3TOGkQI0PXQMVmw",
+      "internalRemark": null,
+      "logisticsDocumentTypes": [],
+      "publicRemark": "Public Remarks!",
+      "trackable": false,
+      "useMessenger": false,
+      "vehicleProperties": {
+        "body": [
+          "VAN_CAR",
+          "CURTAIN_SIDER"
+        ],
+        "bodyProperty": [],
+        "equipment": [
+          "ESCORT_VEHICLE_TYPE_3",
+          "ADR_EQUIPMENT_SET"
+        ],
+        "loadSecuring": [],
+        "swapBody": [
+          "FORTY_FEET_CONTAINER"
+        ],
+        "type": [
+          "TRAILER"
+        ]
+      },
+      "acceptQuotes": true,
+      "additionalInformation": [],
+      "distance_km": 1524,
+      "freightDescription": "5 Paletten",
+      "length_m": 13.6,
+      "loadingPlaces": [
+        {
+          "loadingType": "LOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Berlin",
+            "country": "DE",
+            "geoCoordinate": {
+              "longitude": 13.37695,
+              "latitude": 52.51614
+            },
+            "geocoded": true,
+            "postalCode": "10110"
+          },
+          "startTime": "09:00",
+          "endTime": "18:00",
+          "earliestLoadingDate": "2026-05-12",
+          "latestLoadingDate": "2026-06-11"
+        },
+        {
+          "loadingType": "UNLOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Roma",
+            "country": "IT",
+            "geoCoordinate": {
+              "longitude": 12.45123,
+              "latitude": 41.82393
+            },
+            "geocoded": true,
+            "postalCode": "00144"
+          },
+          "startTime": null,
+          "endTime": null,
+          "earliestLoadingDate": null,
+          "latestLoadingDate": null
+        }
+      ],
+      "paymentDueWithinDays": null,
+      "price": {
+        "amount": 950.0,
+        "currency": "EUR"
+      },
+      "weight_t": 24.33
+    },
+    {
+      "objectType": "freightOffer",
+      "closedFreightExchangeSetting": null,
+      "contactPerson": null,
+      "creationDateTime": "2026-05-12T07:00:55Z",
+      "customer": null,
+      "deeplink": "https://ws-test.timocom.com/tcconnect/ws_v2/dummy/deeplink/cargooffers/view/F-CmSFzcQE-pcyET0Hfi6Q",
+      "excludedCustomers": [],
+      "id": "F-CmSFzcQE-pcyET0Hfi6Q",
+      "internalRemark": null,
+      "logisticsDocumentTypes": [],
+      "publicRemark": "Public Remarks!",
+      "trackable": false,
+      "useMessenger": false,
+      "vehicleProperties": {
+        "body": [
+          "VAN_CAR",
+          "CURTAIN_SIDER"
+        ],
+        "bodyProperty": [],
+        "equipment": [
+          "ESCORT_VEHICLE_TYPE_3",
+          "ADR_EQUIPMENT_SET"
+        ],
+        "loadSecuring": [],
+        "swapBody": [
+          "FORTY_FEET_CONTAINER"
+        ],
+        "type": [
+          "TRAILER"
+        ]
+      },
+      "acceptQuotes": true,
+      "additionalInformation": [],
+      "distance_km": 1524,
+      "freightDescription": "5 Paletten",
+      "length_m": 13.6,
+      "loadingPlaces": [
+        {
+          "loadingType": "LOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Berlin",
+            "country": "DE",
+            "geoCoordinate": {
+              "longitude": 13.37695,
+              "latitude": 52.51614
+            },
+            "geocoded": true,
+            "postalCode": "10110"
+          },
+          "startTime": "09:00",
+          "endTime": "18:00",
+          "earliestLoadingDate": "2026-05-12",
+          "latestLoadingDate": "2026-06-11"
+        },
+        {
+          "loadingType": "UNLOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Roma",
+            "country": "IT",
+            "geoCoordinate": {
+              "longitude": 12.45123,
+              "latitude": 41.82393
+            },
+            "geocoded": true,
+            "postalCode": "00144"
+          },
+          "startTime": null,
+          "endTime": null,
+          "earliestLoadingDate": null,
+          "latestLoadingDate": null
+        }
+      ],
+      "paymentDueWithinDays": null,
+      "price": {
+        "amount": 950.0,
+        "currency": "EUR"
+      },
+      "weight_t": 24.33
+    },
+    {
+      "objectType": "freightOffer",
+      "closedFreightExchangeSetting": null,
+      "contactPerson": null,
+      "creationDateTime": "2026-05-12T06:42:40Z",
+      "customer": null,
+      "deeplink": "https://ws-test.timocom.com/tcconnect/ws_v2/dummy/deeplink/cargooffers/view/13MG9020Q-W1ApKtUKjA0Q",
+      "excludedCustomers": [],
+      "id": "13MG9020Q-W1ApKtUKjA0Q",
+      "internalRemark": null,
+      "logisticsDocumentTypes": [],
+      "publicRemark": "Public Remarks!",
+      "trackable": false,
+      "useMessenger": false,
+      "vehicleProperties": {
+        "body": [
+          "VAN_CAR",
+          "CURTAIN_SIDER"
+        ],
+        "bodyProperty": [],
+        "equipment": [
+          "ESCORT_VEHICLE_TYPE_3",
+          "ADR_EQUIPMENT_SET"
+        ],
+        "loadSecuring": [],
+        "swapBody": [
+          "FORTY_FEET_CONTAINER"
+        ],
+        "type": [
+          "TRAILER"
+        ]
+      },
+      "acceptQuotes": true,
+      "additionalInformation": [],
+      "distance_km": 1524,
+      "freightDescription": "5 Paletten",
+      "length_m": 13.6,
+      "loadingPlaces": [
+        {
+          "loadingType": "LOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Berlin",
+            "country": "DE",
+            "geoCoordinate": {
+              "longitude": 13.37695,
+              "latitude": 52.51614
+            },
+            "geocoded": true,
+            "postalCode": "10110"
+          },
+          "startTime": "09:00",
+          "endTime": "18:00",
+          "earliestLoadingDate": "2026-05-12",
+          "latestLoadingDate": "2026-06-11"
+        },
+        {
+          "loadingType": "UNLOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Roma",
+            "country": "IT",
+            "geoCoordinate": {
+              "longitude": 12.45123,
+              "latitude": 41.82393
+            },
+            "geocoded": true,
+            "postalCode": "00144"
+          },
+          "startTime": null,
+          "endTime": null,
+          "earliestLoadingDate": null,
+          "latestLoadingDate": null
+        }
+      ],
+      "paymentDueWithinDays": null,
+      "price": {
+        "amount": 950.0,
+        "currency": "EUR"
+      },
+      "weight_t": 24.33
+    },
+    {
+      "objectType": "freightOffer",
+      "closedFreightExchangeSetting": null,
+      "contactPerson": null,
+      "creationDateTime": "2026-05-15T13:27:01Z",
+      "customer": null,
+      "deeplink": "https://ws-test.timocom.com/tcconnect/ws_v2/dummy/deeplink/cargooffers/view/lkwj0IgPSNi8fpw5CIjhcw",
+      "excludedCustomers": [],
+      "id": "lkwj0IgPSNi8fpw5CIjhcw",
+      "internalRemark": null,
+      "logisticsDocumentTypes": [],
+      "publicRemark": "Public Remarks!",
+      "trackable": false,
+      "useMessenger": false,
+      "vehicleProperties": {
+        "body": [
+          "VAN_CAR",
+          "CURTAIN_SIDER"
+        ],
+        "bodyProperty": [],
+        "equipment": [
+          "ESCORT_VEHICLE_TYPE_3",
+          "ADR_EQUIPMENT_SET"
+        ],
+        "loadSecuring": [],
+        "swapBody": [
+          "FORTY_FEET_CONTAINER"
+        ],
+        "type": [
+          "TRAILER"
+        ]
+      },
+      "acceptQuotes": true,
+      "additionalInformation": [],
+      "distance_km": 1524,
+      "freightDescription": "5 Paletten",
+      "length_m": 13.6,
+      "loadingPlaces": [
+        {
+          "loadingType": "LOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Berlin",
+            "country": "DE",
+            "geoCoordinate": {
+              "longitude": 13.37695,
+              "latitude": 52.51614
+            },
+            "geocoded": true,
+            "postalCode": "10110"
+          },
+          "startTime": "09:00",
+          "endTime": "18:00",
+          "earliestLoadingDate": "2026-05-15",
+          "latestLoadingDate": "2026-06-14"
+        },
+        {
+          "loadingType": "UNLOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Roma",
+            "country": "IT",
+            "geoCoordinate": {
+              "longitude": 12.45123,
+              "latitude": 41.82393
+            },
+            "geocoded": true,
+            "postalCode": "00144"
+          },
+          "startTime": null,
+          "endTime": null,
+          "earliestLoadingDate": null,
+          "latestLoadingDate": null
+        }
+      ],
+      "paymentDueWithinDays": null,
+      "price": {
+        "amount": 950.0,
+        "currency": "EUR"
+      },
+      "weight_t": 24.33
+    },
+    {
+      "objectType": "freightOffer",
+      "closedFreightExchangeSetting": null,
+      "contactPerson": null,
+      "creationDateTime": "2026-06-01T13:27:01Z",
+      "customer": null,
+      "deeplink": "https://ws-test.timocom.com/tcconnect/ws_v2/dummy/deeplink/cargooffers/view/1QwTwFJ5R9amHnGX7vgmGw",
+      "excludedCustomers": [],
+      "id": "1QwTwFJ5R9amHnGX7vgmGw",
+      "internalRemark": null,
+      "logisticsDocumentTypes": [],
+      "publicRemark": "Public Remarks!",
+      "trackable": false,
+      "useMessenger": false,
+      "vehicleProperties": {
+        "body": [
+          "VAN_CAR",
+          "CURTAIN_SIDER"
+        ],
+        "bodyProperty": [],
+        "equipment": [
+          "ESCORT_VEHICLE_TYPE_3",
+          "ADR_EQUIPMENT_SET"
+        ],
+        "loadSecuring": [],
+        "swapBody": [
+          "FORTY_FEET_CONTAINER"
+        ],
+        "type": [
+          "TRAILER"
+        ]
+      },
+      "acceptQuotes": true,
+      "additionalInformation": [],
+      "distance_km": 1524,
+      "freightDescription": "5 Paletten",
+      "length_m": 13.6,
+      "loadingPlaces": [
+        {
+          "loadingType": "LOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Berlin",
+            "country": "DE",
+            "geoCoordinate": {
+              "longitude": 13.37728,
+              "latitude": 52.51587
+            },
+            "geocoded": true,
+            "postalCode": "10110"
+          },
+          "startTime": "09:00",
+          "endTime": "18:00",
+          "earliestLoadingDate": "2026-06-01",
+          "latestLoadingDate": "2026-07-01"
+        },
+        {
+          "loadingType": "UNLOADING",
+          "address": {
+            "objectType": "address",
+            "city": "Roma",
+            "country": "IT",
+            "geoCoordinate": {
+              "longitude": 12.45123,
+              "latitude": 41.82393
+            },
+            "geocoded": true,
+            "postalCode": "00144"
+          },
+          "startTime": null,
+          "endTime": null,
+          "earliestLoadingDate": null,
+          "latestLoadingDate": null
+        }
+      ],
+      "paymentDueWithinDays": null,
+      "price": {
+        "amount": 950.0,
+        "currency": "EUR"
+      },
+      "weight_t": 24.33
+    }
+  ]
+}

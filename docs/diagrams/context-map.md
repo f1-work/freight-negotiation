@@ -6,16 +6,23 @@
 ## Контексты
 
 Доменное ядро (shared model) перенесено: агрегаты `OfferContext` и `Thread` с
-доменными событиями (`src/domain`). Ограниченные контексты приложения
-(`timocom` / `email` / `negotiation` / `telegram` / `api`) и их отношения
-добавляются по шагам переноса.
+доменными событиями (`src/domain`). Перенесён первый контекст приложения —
+`timocom`: ACL-источник офферов с биржи TimoCom. Он публикует офферы в домен
+(`create_offer`), а его события ингеста (`OfferContextCreated`, `ThreadCreated`)
+уходят в шину (ADR-0008). Остальные контексты (`email` / `negotiation` /
+`telegram` / `api`) и их отношения добавляются по шагам переноса.
 
 ## Диаграмма
 ```mermaid
-%% Заполняется по мере создания домена.
 %% Узлы = bounded contexts; рёбра = тип DDD-отношения
 %% (Customer/Supplier, Conformist, ACL, Published Language, ...).
 graph LR
+    timocom["timocom (ACL-источник офферов)"]
+    core["freight-negotiation (доменное ядро)"]
+    bus(["шина domain_events"])
+
+    timocom -- "ACL: wire-JSON → домен" --> core
+    timocom -- "Published Language" --> bus
 ```
 
 ## Контракты событий
@@ -33,11 +40,11 @@ Redis Stream `domain_events`, потребители читают их consumer-
 
 | Событие | Версия | Издатель | Подписчик(и) | Полезная нагрузка (поверх `occurred_at`) |
 |---------|--------|----------|--------------|------------------------------------------|
-| `ThreadCreated`            | v1 | `freight-negotiation` | — | `thread_id`, `offer_id` |
+| `ThreadCreated`            | v1 | `timocom` | — | `thread_id`, `offer_id` |
 | `ThreadExternalIdSet`      | v1 | `freight-negotiation` | — | `thread_id`, `external_thread_id` |
 | `MessageAddedToThread`     | v1 | `freight-negotiation` | — | `thread_id`, `message_id` |
 | `NegotiationAnalysisAdded` | v1 | `freight-negotiation` | — | `thread_id`, `analysis_id`, `status` (`AnalysisVerdict`) |
-| `OfferContextCreated`      | v1 | `freight-negotiation` | — | `offer_id` |
+| `OfferContextCreated`      | v1 | `timocom` | — | `offer_id` |
 | `OfferLifecycleChanged`    | v1 | `freight-negotiation` | — | `offer_id`, `old_lifecycle`, `new_lifecycle` (`OfferLifecycle`) |
 | `OfferLastVerdictChanged`  | v1 | `freight-negotiation` | — | `offer_id`, `old_verdict?`, `new_verdict` (`AnalysisVerdict`) |
 | `OfferOurPriceChanged`     | v1 | `freight-negotiation` | — | `offer_id`, `old_price`, `new_price` (`OfferContextPrice`) |

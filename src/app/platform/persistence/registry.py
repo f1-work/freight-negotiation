@@ -9,5 +9,6 @@ metadata (alembic autogenerate и create-from-metadata в тестах). Мод�
 
 from app.platform.db.base import Base
 from app.platform.persistence import models  # noqa: F401
+from app.timocom import filters  # noqa: F401
 
 metadata = Base.metadata
