@@ -27,8 +27,12 @@ Gmail-ящик, каждое входящее письмо анализируе�
 > `on_hold` + send-time re-check, ADR-0013); авто-Hold и применение вердикта к
 > офферу (`OfferVerdictApplier`, ADR-0014/0018); ручной запуск ✉️
 > (`ManualAnalysisRequested`, переотправка welcome в `email_core` и анализ вопреки
-> паузе в `negotiation_manual`). Кнопки ✅/❌ и контекст telegram добавляются в
-> следующих коммитах; разделы README и `ARCHITECTURE.md` растут вместе с кодом.
+> паузе в `negotiation_manual`), и зеркало контекста `telegram` (ACL, ADR-0012,
+> send-only): топик + карточка на тред, лента переписки нужными ботами, сводки
+> анализа и отказы отправки в System-топик; связи в `telegram_links` /
+> `telegram_message_links` (миграция `0004`). Управление в Telegram (кнопки
+> карточки ✅/❌/⏸/▶/✉️, приём команд) добавляется в следующих коммитах; разделы
+> README и `ARCHITECTURE.md` растут вместе с кодом.
 
 ## Стек
 

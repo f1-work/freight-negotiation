@@ -132,6 +132,18 @@ ORM — это не домен: мапперы (`app/platform/persistence/mapper
   lifecycle, ADR-0014/0018). Ручной запуск ✉️ (`ManualAnalysisRequested`,
   `negotiation_manual`) гоняет тот же анализ вопреки паузе/статусу, под Redis-замком от
   дабл-сенда. Кнопки ✅/❌ (Telegram-управление) — следующими шагами.
+- `telegram` — зеркало переговоров (ACL, ADR-0012; consumer-группа `telegram` над тем же
+  стримом). Send-only на этом шаге: три бота (`system`/`manager`/`customer`), polling не
+  запускается. Подписан на доменные события и отражает их в форумную супергруппу:
+  `ThreadCreated` → топик + закреплённая карточка (рендер из `OfferContext`, read-only);
+  `MessageAddedToThread` → лента (INBOUND ботом `customer`, OUTBOUND ботом `manager`);
+  `NegotiationAnalysisAdded` → сводка в System-топик; `OutboundMessageFailed` (raw,
+  ADR-0011) → запись об отказе отправки. Связи «тред↔топик↔карточка» и
+  «сообщение↔зеркало» — инфраструктурные таблицы `telegram_links` /
+  `telegram_message_links` (домен о них не знает; чекпоинты resume-ladder, дедуп по
+  `thread_id`/`message_id`). Внешний вызов вне транзакции, чекпоинт — сразу после;
+  flood control — `RetryingBot`. Управление (кнопки карточки, приём команд) — следующим
+  шагом.
 
 ## Разделы (заполняются по мере кода)
 
