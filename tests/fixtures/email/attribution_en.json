@@ -1,0 +1,8 @@
+{
+  "name": "attribution_en",
+  "from_email": "hans@example.com",
+  "raw_body": "Yes, we can take this load. Please confirm the price.\n\nOn Mon, 6 Jun 2026 at 14:39, ops <ops@timocom.com> wrote:\n> Hello, here is the cargo offer.\n> Best, TimoCom team",
+  "prior_texts": ["Hello, here is the cargo offer. Best, TimoCom team"],
+  "must_keep": ["Yes, we can take this load"],
+  "must_not_appear": ["here is the cargo offer", "wrote:"]
+}

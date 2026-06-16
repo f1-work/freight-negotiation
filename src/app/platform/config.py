@@ -106,6 +106,37 @@ class Settings(BaseSettings):
     api_host: str = Field(default="0.0.0.0", description="Хост uvicorn для процесса api.")  # noqa: S104
     api_port: int = Field(default=8000, description="Порт uvicorn для процесса api.")
 
+    # --- Email-шлюз (Gmail): OAuth refresh-token + общий ящик (worker `email`) ---
+    gmail_oauth_client_id: str = Field(default="", description="OAuth client_id приложения Gmail.")
+    gmail_oauth_client_secret: str = Field(
+        default="", description="OAuth client_secret приложения Gmail."
+    )
+    gmail_oauth_refresh_token: str = Field(
+        default="",
+        description="OAuth refresh-token общего ящика (в secret-store/env, не файлом).",
+    )
+    gmail_token_uri: str = Field(
+        default="https://oauth2.googleapis.com/token",
+        description="Token endpoint OAuth для обновления access-token.",
+    )
+    gmail_sender_email: str = Field(default="", description="Адрес общего ящика (From).")
+    gmail_user_id: str = Field(
+        default="me",
+        description="userId в Gmail API; для одного ящика — 'me'.",
+    )
+    gmail_history_poll_interval: float = Field(
+        default=15.0,
+        description="Период (сек) опроса Gmail History API во входящем воркере.",
+    )
+    gmail_inbound_max_results: int = Field(
+        default=100,
+        description="Лимит писем за один full-resync при протухшем historyId.",
+    )
+    email_relay_batch_size: int = Field(
+        default=10,
+        description="Размер батча outbox-релэя в email-воркере.",
+    )
+
     @model_validator(mode="after")
     def _require_runtime_fields(self) -> Self:
         if not self.database_url:
@@ -131,6 +162,26 @@ class Settings(BaseSettings):
         ]
         if missing:
             raise ValueError("Для запуска TimoCom-воркера задайте: " + ", ".join(missing))
+
+    def require_email(self) -> None:
+        """Проверяет конфигурацию email-шлюза на старте email-воркера.
+
+        Не глобальный валидатор: инфраструктурным тестам почта не нужна, и они не
+        должны падать из-за её отсутствия.
+        """
+        missing = [
+            name
+            for name, value in (
+                ("REDIS_URL", self.redis_url),
+                ("GMAIL_OAUTH_CLIENT_ID", self.gmail_oauth_client_id),
+                ("GMAIL_OAUTH_CLIENT_SECRET", self.gmail_oauth_client_secret),
+                ("GMAIL_OAUTH_REFRESH_TOKEN", self.gmail_oauth_refresh_token),
+                ("GMAIL_SENDER_EMAIL", self.gmail_sender_email),
+            )
+            if not value
+        ]
+        if missing:
+            raise ValueError("Для запуска email-воркера задайте: " + ", ".join(missing))
 
 
 @lru_cache(maxsize=1)
