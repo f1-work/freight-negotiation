@@ -1,0 +1,17 @@
+# Конфиг gitleaks. Подхватывается автоматически из корня репозитория
+# (CI зовёт `gitleaks detect --source=/repo --no-git` без --config).
+#
+# `useDefault = true` сохраняет полный набор дефолтных правил — мы лишь
+# добавляем allowlist.
+title = "example-timocom gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = """
+.env.example — шаблон окружения: ключи с пустыми плейсхолдерами, не секреты.
+Пустой `*_PASSWORD=`/`*_TOKEN=`, за которым идёт другая строка `KEY=value`,
+ложно срабатывает в generic-api-key (значение «утекает» на следующую строку).
+"""
+paths = ['''\.env\.example$''']
