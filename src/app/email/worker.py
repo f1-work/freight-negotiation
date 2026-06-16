@@ -62,8 +62,11 @@ async def inbound_tick(
         message_ids, new_watermark = await reader.list_added_message_ids(str(watermark))
     except StaleHistoryError:
         log.warning("email.inbound.stale_history", history_id=watermark)
-        message_ids = await reader.list_recent_message_ids(settings.gmail_inbound_max_results)
+        # Watermark берём ДО листинга: письмо, пришедшее во время full-resync, тогда
+        # не пропадёт — оно переедет следующим History-поллом (at-least-once, дедуп
+        # держит домен). Обратный порядок мог бы навсегда пропустить такое письмо.
         new_watermark = await reader.current_history_id()
+        message_ids = await reader.list_recent_message_ids(settings.gmail_inbound_max_results)
 
     for message_id in message_ids:
         await inbound.process(message_id)

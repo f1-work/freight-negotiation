@@ -20,6 +20,19 @@ def test_strip_removes_block_matching_known_prior() -> None:
     assert "готовы предложить груз" not in refined
 
 
+def test_strip_removes_one_block_of_multi_paragraph_prior() -> None:
+    """Частичная цитата одного абзаца многоабзацного прошлого вычитается (block-level)."""
+    prior = [
+        "Здравствуйте! Готовы предложить вам груз по маршруту Берлин-Рим.\n\n"
+        "Наша цена 1500 EUR, погрузка во вторник, выгрузка в пятницу.\n\n"
+        "С уважением, команда TimoCom."
+    ]
+    text = "Беру груз, согласен.\n\nНаша цена 1500 EUR, погрузка во вторник, выгрузка в пятницу."
+    refined = strip_known_quotes(text, prior)
+    assert "Беру груз, согласен." in refined
+    assert "1500 EUR" not in refined
+
+
 def test_strip_conservative_keep_when_no_match() -> None:
     text = "Совсем новый текст клиента про цену 1500."
     refined = strip_known_quotes(text, ["нечто абсолютно иное про погоду"])
