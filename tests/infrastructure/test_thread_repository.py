@@ -155,21 +155,45 @@ async def test_save_writes_outbox_events(db_session: AsyncSession) -> None:
     rows = (
         (
             await db_session.execute(
-                select(OutboxEventModel)
-                .where(OutboxEventModel.event_type != "OfferContextCreated")
-                .order_by(OutboxEventModel.created_at)
+                select(OutboxEventModel).where(OutboxEventModel.event_type != "OfferContextCreated")
             )
         )
         .scalars()
         .all()
     )
 
-    event_types = [row.event_type for row in rows]
-    assert event_types == [
+    # Все три события треда коммитятся одной транзакцией → ``created_at`` равны,
+    # порядок между ними в outbox недетерминирован — сверяем по составу.
+    event_types = {row.event_type for row in rows}
+    assert event_types == {
         "ThreadCreated",
         "ThreadExternalIdSet",
         "MessageAddedToThread",
-    ]
+    }
+
+
+async def test_stale_save_does_not_null_external_thread_id(
+    db_session: AsyncSession,
+) -> None:
+    """Сохранение устаревшего агрегата не перетирает уже сохранённый external_thread_id."""
+    offer_id = await _persist_offer(db_session)
+    repo = SqlAlchemyThreadRepository(db_session)
+    thread_id = ThreadId.generate()
+
+    thread = Thread.create(thread_id, offer_id)
+    thread.set_external_thread_id("gmail-anchor")
+    await repo.save(thread)
+    await db_session.commit()
+
+    # Устаревший агрегат: создан с тем же id, но без external_thread_id —
+    # имитирует writer, загрузивший тред до установки якоря.
+    stale = Thread.create(thread_id, offer_id)
+    await repo.save(stale)
+    await db_session.commit()
+
+    reloaded = await repo.get(thread_id)
+    assert reloaded is not None
+    assert reloaded.external_thread_id == "gmail-anchor"
 
 
 async def test_save_is_idempotent_for_messages(

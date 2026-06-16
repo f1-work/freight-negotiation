@@ -76,19 +76,29 @@ class SqlAlchemyThreadRepository(ThreadRepository):
         исходящего письма к доменному сообщению), поэтому при конфликте
         обновляем только внешние колонки через ``COALESCE(existing, excluded)``
         — write-once, как у `Thread.attach_external_ref`: уже установленную
-        ссылку не перепишет ни NULL, ни другое значение. Это сохраняет
-        идемпотентность повторного сохранения агрегата.
+        ссылку не перепишет ни NULL, ни другое значение. Так же защищён
+        ``external_thread_id`` треда — якорь матчинга входящих: устаревший
+        агрегат (загруженный до установки id) не должен обнулить его при
+        сохранении. Это сохраняет идемпотентность повторного сохранения
+        агрегата.
         """
         thread_data = thread_to_row(thread)
-        thread_update = {k: v for k, v in thread_data.items() if k != "id"}
         # ``created_at`` / ``updated_at`` приходят из домена — явное
         # переопределение ``now()`` здесь не нужно (Thread сам выставляет
         # ``updated_at`` при изменениях).
+        thread_stmt = pg_insert(ThreadModel).values(**thread_data)
+        thread_update = {
+            k: v for k, v in thread_data.items() if k not in ("id", "external_thread_id")
+        }
+        # external_thread_id write-once: уже сохранённое значение не
+        # перетираем NULL'ом из устаревшего чтения (симметрично external_ref).
+        thread_update["external_thread_id"] = func.coalesce(
+            ThreadModel.external_thread_id,
+            thread_stmt.excluded.external_thread_id,
+        )
 
         await self._session.execute(
-            pg_insert(ThreadModel)
-            .values(**thread_data)
-            .on_conflict_do_update(
+            thread_stmt.on_conflict_do_update(
                 index_elements=["id"],
                 set_=thread_update,
             )
