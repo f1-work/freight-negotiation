@@ -117,6 +117,15 @@ ORM — это не домен: мапперы (`app/platform/persistence/mapper
   результата к `Thread` разнесены интеграционными событиями `OutboundMessage*`
   (прямой `XADD`, не доменный outbox). Consumer-группы заводит
   `scripts/init_streams.py` на хвосте стрима до старта продюсеров (ADR-0008).
+- `negotiation` — LLM-анализ переписки (consumer-группа `negotiation` над тем же
+  стримом). На `MessageAddedToThread(INBOUND)` зовёт OpenAI через доменный порт
+  `NegotiationAnalyzer` (ACL-адаптер `llm/`: клиент SDK, сборка промта, парсинг
+  строгого JSON с консервативным фолбэком), пишет `NegotiationAnalysis` и по
+  детерминированной send-policy создаёт OUTBOUND-ответ — всё одним `Thread.save`.
+  LLM-вызов вне транзакции (медленный), запись — в транзакции; идемпотентность по
+  `message_id`. Пауза менеджера: гейт `on_hold` на триггере анализа + send-time
+  re-check в транзакции persist (ADR-0013). Применение вердикта к офферу и ручной
+  запуск ✉️ — следующими шагами.
 
 ## Разделы (заполняются по мере кода)
 

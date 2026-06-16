@@ -21,9 +21,12 @@ Gmail-ящик, каждое входящее письмо анализируе�
 > очистка тела, `gmail_inbound_raw` для replay, доменная обработка входящих) и
 > отправка (welcome на `ThreadCreated`, ответы цепочкой; роли-consumer'ы
 > `email_core`/`email_outbound`, интеграционные события `OutboundMessage*`,
-> `scripts/init_streams.py` для consumer-групп). Контексты negotiation/telegram
-> добавляются в следующих коммитах; разделы README и `ARCHITECTURE.md` растут
-> вместе с кодом.
+> `scripts/init_streams.py` для consumer-групп), и контекст `negotiation`:
+> LLM-анализ входящего (OpenAI через порт `NegotiationAnalyzer`) → запись
+> `NegotiationAnalysis` и авто-ответ по send-policy, с паузой менеджера (гейт
+> `on_hold` + send-time re-check, ADR-0013). Применение вердикта к офферу, ручной
+> запуск ✉️ и контекст telegram добавляются в следующих коммитах; разделы README и
+> `ARCHITECTURE.md` растут вместе с кодом.
 
 ## Стек
 
