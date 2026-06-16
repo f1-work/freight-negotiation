@@ -33,6 +33,14 @@ cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/.."
 LOG_DIR="logs"
 PID_FILE=".dev-pids"
 
+# 0 (успех), если pid — действительно наш бот/воркер (а не переиспользованный
+# системой по стейл-.dev-pids). Тот же guard, что в stop_dev.sh; имена модулей —
+# как в start_proc ниже, при добавлении процесса обновить оба места.
+is_ours() {
+  ps -p "$1" -o command= 2>/dev/null \
+    | grep -qE 'app\.((telegram|email|negotiation|timocom)\.worker|api)'
+}
+
 echo "==> [1/6] clean_dev (Telegram-топики + данные БД)"
 # clean по природе best-effort: удаление топиков не валит скрипт (warning per-topic),
 # но require_telegram()/недоступная БД дадут ненулевой код — тогда предупреждаем и
@@ -58,9 +66,15 @@ mkdir -p "$LOG_DIR"
 # Остановить процессы прошлого запуска: два бота/воркера на одних consumer-группах
 # (одинаковые имена consumer'ов) конфликтуют и плодят дубли. Делает скрипт
 # идемпотентным — можно гонять повторно, не убивая прошлый стек вручную.
+# Бьём только если pid ВСЁ ЕЩЁ наш процесс: стейл-.dev-pids (ребут / ручная чистка /
+# упавший воркер) мог указывать на pid, переиспользованный посторонним процессом —
+# is_ours() (как в stop_dev.sh) защищает от случайного SIGTERM чужому.
 if [[ -f "$PID_FILE" ]]; then
   while read -r oldpid; do
-    [[ -n "$oldpid" ]] && kill "$oldpid" 2>/dev/null || true
+    [[ -n "$oldpid" ]] || continue
+    if is_ours "$oldpid"; then
+      kill "$oldpid" 2>/dev/null || true
+    fi
   done <"$PID_FILE"
 fi
 : >"$PID_FILE"
