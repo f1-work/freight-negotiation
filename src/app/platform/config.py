@@ -158,6 +158,33 @@ class Settings(BaseSettings):
         description="Статическая часть темы welcome (перед ней — [timocom_id]).",
     )
 
+    # --- LLM-анализ переговоров (OpenAI; worker `negotiation`) ---
+    openai_api_key: str = Field(default="", description="API-ключ OpenAI для LLM-анализа.")
+    openai_model: str = Field(
+        default="gpt-5.4-mini",
+        description="Модель OpenAI для анализа переписки.",
+    )
+    openai_timeout: float = Field(
+        default=30.0,
+        description="Таймаут запроса к OpenAI (сек).",
+    )
+    negotiation_confidence_threshold: float = Field(
+        default=0.7,
+        description="Порог уверенности анализа для авто-отправки ответа кастомеру.",
+    )
+    negotiation_consumer_group: str = Field(
+        default="negotiation",
+        description="Группа роли negotiation (анализ входящего + авто-ответ по политике).",
+    )
+    negotiation_consumer_name: str = Field(
+        default="negotiation-worker",
+        description="Имя единственного consumer'а в группе negotiation.",
+    )
+    negotiation_relay_batch_size: int = Field(
+        default=10,
+        description="Размер батча outbox-релэя в negotiation-воркере.",
+    )
+
     @model_validator(mode="after")
     def _require_runtime_fields(self) -> Self:
         if not self.database_url:
@@ -203,6 +230,24 @@ class Settings(BaseSettings):
         ]
         if missing:
             raise ValueError("Для запуска email-воркера задайте: " + ", ".join(missing))
+
+    def require_negotiation(self) -> None:
+        """Проверяет конфигурацию negotiation-воркера на старте.
+
+        DATABASE_URL уже обязателен глобально (`_require_runtime_fields`); здесь —
+        транспорт и ключ LLM. Не глобальный валидатор: инфраструктурным тестам
+        OpenAI не нужен (LLM подменяется фейком).
+        """
+        missing = [
+            name
+            for name, value in (
+                ("REDIS_URL", self.redis_url),
+                ("OPENAI_API_KEY", self.openai_api_key),
+            )
+            if not value
+        ]
+        if missing:
+            raise ValueError("Для запуска negotiation-воркера задайте: " + ", ".join(missing))
 
 
 @lru_cache(maxsize=1)

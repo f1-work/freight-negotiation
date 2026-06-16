@@ -17,8 +17,12 @@ ADR-0011): домен про Gmail не знает. Приём: входящие
 `MessageAddedToThread`. Отправка: роль `email_core` заводит welcome на
 `ThreadCreated` и инициирует ответ-цепочку на `MessageAddedToThread(OUTBOUND)`,
 роль `email_outbound` шлёт письмо через Gmail; результат разнесён интеграционными
-событиями `OutboundMessage*` (прямой `XADD`, не доменный outbox). Контексты
-`negotiation` / `telegram` добавляются по шагам переноса.
+событиями `OutboundMessage*` (прямой `XADD`, не доменный outbox). Перенесён
+контекст `negotiation` — LLM-анализ входящего: на `MessageAddedToThread`
+(INBOUND) зовёт OpenAI (порт `NegotiationAnalyzer`), пишет `NegotiationAnalysis`
+и по send-policy — авто-ответ (OUTBOUND-сообщение); гейт `on_hold` и send-time
+re-check паузы (ADR-0013). Применение вердикта к офферу и ручной запуск ✉️ —
+следующими шагами. Контекст `telegram` добавляется по шагам переноса.
 
 ## Диаграмма
 ```mermaid
@@ -28,6 +32,7 @@ graph LR
     api["api (HTTP-редактор фильтра)"]
     timocom["timocom (ACL-источник офферов)"]
     email["email (Gmail-шлюз, ACL)"]
+    negotiation["negotiation (LLM-анализ)"]
     core["freight-negotiation (доменное ядро)"]
     bus(["шина domain_events"])
 
@@ -37,6 +42,8 @@ graph LR
     email -- "ACL: Gmail → IncomingMessage" --> core
     email -- "Published Language" --> bus
     bus -- "подписка email_core / email_outbound" --> email
+    bus -- "подписка negotiation" --> negotiation
+    negotiation -- "ACL: LLM → NegotiationAnalysis + авто-ответ" --> core
 ```
 
 ## Контракты событий
@@ -46,10 +53,10 @@ graph LR
 Сериализация на запись и обратное чтение фиксируют wire-формат `(event_type,
 payload)` (ADR-0006). Транспорт уже на месте: outbox-релэй публикует конверты в
 Redis Stream `domain_events`, потребители читают их consumer-группами (ADR-0008).
-Первый подписчик-контекст — `email` (роль `email_core`): welcome на
-`ThreadCreated`, ответ-цепочка на `MessageAddedToThread`. Подписчики `telegram` /
-`negotiation` приедут на следующих шагах; их клетки в колонке «Подписчик(и)»
-заполнятся тогда.
+Подписчики-контексты: `email` (роль `email_core`) — welcome на `ThreadCreated`,
+ответ-цепочка на `MessageAddedToThread`; `negotiation` — LLM-анализ на
+`MessageAddedToThread`. Подписчик `telegram` приедет на следующих шагах; его
+клетки в колонке «Подписчик(и)» заполнятся тогда.
 
 Поле `occurred_at` (ISO-8601, UTC) присутствует в каждом payload и в таблице ниже не
 перечисляется — оно общее.
@@ -58,7 +65,7 @@ Redis Stream `domain_events`, потребители читают их consumer-
 |---------|--------|----------|--------------|------------------------------------------|
 | `ThreadCreated`            | v1 | `timocom` | `email` (`email_core`) | `thread_id`, `offer_id` |
 | `ThreadExternalIdSet`      | v1 | `freight-negotiation` | — | `thread_id`, `external_thread_id` |
-| `MessageAddedToThread`     | v1 | `email` | `email` (`email_core`) | `thread_id`, `message_id` |
+| `MessageAddedToThread`     | v1 | `email` | `email` (`email_core`), `negotiation` | `thread_id`, `message_id` |
 | `NegotiationAnalysisAdded` | v1 | `freight-negotiation` | — | `thread_id`, `analysis_id`, `status` (`AnalysisVerdict`) |
 | `OfferContextCreated`      | v1 | `timocom` | — | `offer_id` |
 | `OfferLifecycleChanged`    | v1 | `freight-negotiation` | — | `offer_id`, `old_lifecycle`, `new_lifecycle` (`OfferLifecycle`) |
