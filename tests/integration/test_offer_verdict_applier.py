@@ -113,3 +113,38 @@ async def test_late_verdict_keeps_manager_lifecycle(
     assert reloaded is not None
     assert reloaded.lifecycle is OfferLifecycle.DECLINED  # вердикт менеджера цел
     assert reloaded.last_verdict is AnalysisVerdict.ACCEPTED  # проекция честная
+
+
+async def test_superseded_analysis_does_not_apply(
+    db_engine: AsyncEngine,
+    db_session: AsyncSession,
+) -> None:
+    """Пока шёл анализ, приехало свежее входящее → устаревший вердикт оффер не двигает."""
+    sf = create_session_factory(db_engine)
+    offer, thread, analysis = _seed_thread(AnalysisVerdict.ACCEPTED)
+    # Свежее входящее после проанализированного → анализ msg1 устарел.
+    thread.add_message(
+        Message(
+            id=MessageId.generate(),
+            text="Стоп, передумал",
+            created_at=datetime(2026, 6, 4, 12, tzinfo=UTC),
+            direction=MessageDirection.INBOUND,
+            external_ref=ExternalMessageRef(MessageSource.EMAIL, "gmail-in-2"),
+        )
+    )
+    await _save(sf, offer, thread)
+
+    await OfferVerdictApplier(sf)(
+        NegotiationAnalysisAdded(
+            thread_id=thread.id,
+            analysis_id=analysis.id,
+            status=AnalysisVerdict.ACCEPTED,
+        )
+    )
+
+    async with session_scope(sf) as session:
+        reloaded = await OfferContextRepository(session).get_by_id(offer.id)
+    assert reloaded is not None
+    # Устаревший accepted НЕ закрыл оффер и не сдвинул проекцию.
+    assert reloaded.lifecycle is OfferLifecycle.ACTIVE
+    assert reloaded.last_verdict is None

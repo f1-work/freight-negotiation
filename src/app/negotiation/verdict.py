@@ -6,6 +6,12 @@
 `apply_verdict` — no-op при равенстве (события нет). Терминальный lifecycle
 вердикт не трогает (опоздавший анализ не откатывает вердикт менеджера,
 ADR-0014/0018) — но проекция `last_verdict` обновляется и на нём.
+
+Устаревший вердикт не применяем: если анализ относится не к последнему входящему
+треда (пока шёл LLM, приехало более свежее письмо — тот же случай, что
+`SendDecision.SUPERSEDED` в send-policy), оффер по нему не двигаем, тем более не
+закрываем терминальным вердиктом — актуальный вердикт применит событие свежего
+входящего.
 """
 
 from __future__ import annotations
@@ -32,6 +38,20 @@ class OfferVerdictApplier:
             thread = await SqlAlchemyThreadRepository(session).get(event.thread_id)
             if thread is None:
                 self._log.info("negotiation.verdict.thread_missing", thread_id=str(event.thread_id))
+                return
+
+            # Устаревший вердикт: анализ относится не к последнему входящему треда
+            # (пока шёл анализ, приехало более свежее письмо). Не применяем — иначе
+            # устаревший accepted/declined закрыл бы оффер по обогнавшему письму;
+            # актуальный вердикт применит событие свежего входящего.
+            analysis = next((a for a in thread.analyses if a.id == event.analysis_id), None)
+            latest = thread.last_inbound()
+            if analysis is None or latest is None or latest.id != analysis.message_id:
+                self._log.info(
+                    "negotiation.verdict.superseded",
+                    thread_id=str(event.thread_id),
+                    analysis_id=str(event.analysis_id),
+                )
                 return
 
             offer_repo = OfferContextRepository(session)
