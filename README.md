@@ -24,9 +24,11 @@ Gmail-ящик, каждое входящее письмо анализируе�
 > `scripts/init_streams.py` для consumer-групп), и контекст `negotiation`:
 > LLM-анализ входящего (OpenAI через порт `NegotiationAnalyzer`) → запись
 > `NegotiationAnalysis` и авто-ответ по send-policy, с паузой менеджера (гейт
-> `on_hold` + send-time re-check, ADR-0013). Применение вердикта к офферу, ручной
-> запуск ✉️ и контекст telegram добавляются в следующих коммитах; разделы README и
-> `ARCHITECTURE.md` растут вместе с кодом.
+> `on_hold` + send-time re-check, ADR-0013); авто-Hold и применение вердикта к
+> офферу (`OfferVerdictApplier`, ADR-0014/0018); ручной запуск ✉️
+> (`ManualAnalysisRequested`, переотправка welcome в `email_core` и анализ вопреки
+> паузе в `negotiation_manual`). Кнопки ✅/❌ и контекст telegram добавляются в
+> следующих коммитах; разделы README и `ARCHITECTURE.md` растут вместе с кодом.
 
 ## Стек
 

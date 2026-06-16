@@ -184,6 +184,23 @@ class Settings(BaseSettings):
         default=10,
         description="Размер батча outbox-релэя в negotiation-воркере.",
     )
+    # Ручной запуск анализа ✉️ (ADR-0013): отдельная группа + Redis-замок от дабл-сенда.
+    negotiation_manual_consumer_group: str = Field(
+        default="negotiation_manual",
+        description="Группа потребителя интеграционного события ManualAnalysisRequested.",
+    )
+    negotiation_manual_consumer_name: str = Field(
+        default="negotiation-manual-worker",
+        description="Имя единственного consumer'а в группе negotiation_manual.",
+    )
+    manual_analysis_lock_ttl: int = Field(
+        default=45,
+        description=(
+            "TTL (сек) Redis-замка manual_analysis:<thread_id> от дабл-сенда ✉️. "
+            "Заведомо больше типичного LLM+отправка; при сбое воркера барьер сам "
+            "освобождается по этому TTL."
+        ),
+    )
 
     @model_validator(mode="after")
     def _require_runtime_fields(self) -> Self:

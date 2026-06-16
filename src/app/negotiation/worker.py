@@ -4,7 +4,10 @@
   - relay-loop (outbox → Redis Stream; параллельно-безопасен, `FOR UPDATE SKIP
     LOCKED`, ADR-0008);
   - consumer группы `negotiation` поверх стрима `domain_events`:
-    `MessageAddedToThread` → LLM-анализ входящего → авто-ответ по политике.
+    `MessageAddedToThread` → LLM-анализ входящего → авто-ответ + авто-Hold;
+    `NegotiationAnalysisAdded` → применение вердикта к офферу (ADR-0014/0018);
+  - consumer группы `negotiation_manual`: ручной запуск ✉️ `ManualAnalysisRequested`
+    (самоописываемый конверт → raw-реестр; тот же core анализа без гейта on_hold).
 
 На старте: `configure_logging` → `require_negotiation` → `ensure_group`.
 
@@ -28,6 +31,7 @@ from redis.asyncio import Redis
 from app.negotiation.handlers import build_negotiation_handlers
 from app.negotiation.llm.analyzer import OpenAINegotiationAnalyzer
 from app.negotiation.llm.client import OpenAIClient
+from app.negotiation.manual import ManualRunUseCase
 from app.platform.config import get_settings
 from app.platform.db.engine import create_engine, create_session_factory
 from app.platform.events.consumer import StreamConsumer, wrap_domain_handlers
@@ -66,16 +70,32 @@ async def main() -> None:
     )
     await consumer.ensure_group()
 
+    # Ручной запуск (✉️): интеграционное событие ManualAnalysisRequested —
+    # самоописываемый конверт, потому raw-реестр (без доменной десериализации),
+    # отдельная группа. Гоняет тот же core анализа без гейта on_hold (ADR-0013).
+    manual = ManualRunUseCase(session_factory, analyzer, settings, redis)
+    manual_consumer = StreamConsumer(
+        redis,
+        stream=settings.event_stream,
+        group=settings.negotiation_manual_consumer_group,
+        consumer_name=settings.negotiation_manual_consumer_name,
+        handlers=manual.registry(),
+        batch_size=settings.negotiation_relay_batch_size,
+    )
+    await manual_consumer.ensure_group()
+
     log.info(
         "negotiation.worker.start",
         stream=settings.event_stream,
         group=settings.negotiation_consumer_group,
+        manual_group=settings.negotiation_manual_consumer_group,
         model=settings.openai_model,
     )
     try:
         await run_until_shutdown(
             relay.run_forever(),
             consumer.run_forever(),
+            manual_consumer.run_forever(),
         )
     finally:
         await client.aclose()

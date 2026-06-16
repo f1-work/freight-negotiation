@@ -37,6 +37,7 @@ async def main() -> None:
         settings.email_consumer_group_core,
         settings.email_consumer_group_outbound,
         settings.negotiation_consumer_group,
+        settings.negotiation_manual_consumer_group,
     )
     redis: Redis = Redis.from_url(settings.redis_url, decode_responses=True)
     try:

@@ -6,8 +6,10 @@
 и служебные (`auto_reply/unclear/irrelevant`) вердикты ответа не порождают. На ВХОДЯЩЕМ
 пути дополнительно подавляют ответ (send-time re-check в транзакции persist, ADR-0013):
 пауза, взятая во время LLM-вызова (`offer_on_hold`), и устаревание входящего —
-пришло более свежее письмо, пока шёл LLM-вызов (`is_latest_inbound`). Порядок веток
-фиксирован.
+пришло более свежее письмо, пока шёл LLM-вызов (`is_latest_inbound`). И на входящем
+пути подавляются `HOLD_TRIGGER`-вердикты «нужен менеджер» (`suppress_hold_triggers`,
+ADR-0014) — оффер уходит в авто-Hold, ответ не шлём. Ручной ✉️ их не подавляет
+(симметрия гейту `on_hold`). Порядок веток фиксирован.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ class SendDecision(StrEnum):
     SUPERSEDED = "SUPERSEDED"  # пока шёл LLM, пришло более свежее входящее
     TERMINAL_STATUS = "TERMINAL_STATUS"
     NO_REPLY_STATUS = "NO_REPLY_STATUS"  # auto_reply / unclear / irrelevant
+    NEEDS_MANAGER = "NEEDS_MANAGER"  # hold-trigger на входящем пути (ADR-0014)
     EMPTY_DRAFT = "EMPTY_DRAFT"
     LOW_CONFIDENCE = "LOW_CONFIDENCE"
 
@@ -37,6 +40,18 @@ _NO_REPLY_STATUSES = {
     AnalysisVerdict.IRRELEVANT,
 }
 
+# Вердикты «нужен менеджер» (ADR-0014). На входящем пути → авто-Hold (в
+# `AnalyzeIncomingUseCase`) + явное подавление ответа этого цикла. На ручном ✉️
+# НЕ подавляются (симметрия гейту `on_hold`). IRRELEVANT — авто-Hold вместо
+# терминального статуса: ошибочную классификацию LLM менеджер снимает с паузы,
+# а не хоронит оффер (ADR-0018).
+HOLD_TRIGGER = {
+    AnalysisVerdict.PRICE_REJECTED,
+    AnalysisVerdict.UNCLEAR,
+    AnalysisVerdict.NEED_INFO,
+    AnalysisVerdict.IRRELEVANT,
+}
+
 
 def should_send_reply(
     *,
@@ -46,6 +61,7 @@ def should_send_reply(
     threshold: float,
     offer_on_hold: bool = False,
     is_latest_inbound: bool = True,
+    suppress_hold_triggers: bool = False,
 ) -> SendDecision:
     if offer_on_hold:
         # Пауза — явное действие менеджера, доминирует над автоматическими
@@ -63,6 +79,10 @@ def should_send_reply(
         return SendDecision.TERMINAL_STATUS
     if status in _NO_REPLY_STATUSES:
         return SendDecision.NO_REPLY_STATUS
+    if suppress_hold_triggers and status in HOLD_TRIGGER:
+        # Входящий путь на trigger-статусе: ответ подавляем явно, независимо от
+        # того, нарисовал ли LLM черновик (defense in depth, ADR-0014).
+        return SendDecision.NEEDS_MANAGER
     if not suggested_reply.strip():
         return SendDecision.EMPTY_DRAFT
     if confidence < threshold:

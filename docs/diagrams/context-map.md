@@ -42,8 +42,8 @@ graph LR
     email -- "ACL: Gmail → IncomingMessage" --> core
     email -- "Published Language" --> bus
     bus -- "подписка email_core / email_outbound" --> email
-    bus -- "подписка negotiation" --> negotiation
-    negotiation -- "ACL: LLM → NegotiationAnalysis + авто-ответ" --> core
+    bus -- "подписка negotiation / negotiation_manual" --> negotiation
+    negotiation -- "ACL: LLM → анализ + авто-ответ; вердикт+авто-Hold → оффер" --> core
 ```
 
 ## Контракты событий
@@ -55,7 +55,8 @@ payload)` (ADR-0006). Транспорт уже на месте: outbox-релэ
 Redis Stream `domain_events`, потребители читают их consumer-группами (ADR-0008).
 Подписчики-контексты: `email` (роль `email_core`) — welcome на `ThreadCreated`,
 ответ-цепочка на `MessageAddedToThread`; `negotiation` — LLM-анализ на
-`MessageAddedToThread`. Подписчик `telegram` приедет на следующих шагах; его
+`MessageAddedToThread` (+ авто-Hold выхода) и применение вердикта к офферу на
+`NegotiationAnalysisAdded`. Подписчик `telegram` приедет на следующих шагах; его
 клетки в колонке «Подписчик(и)» заполнятся тогда.
 
 Поле `occurred_at` (ISO-8601, UTC) присутствует в каждом payload и в таблице ниже не
@@ -66,7 +67,7 @@ Redis Stream `domain_events`, потребители читают их consumer-
 | `ThreadCreated`            | v1 | `timocom` | `email` (`email_core`) | `thread_id`, `offer_id` |
 | `ThreadExternalIdSet`      | v1 | `freight-negotiation` | — | `thread_id`, `external_thread_id` |
 | `MessageAddedToThread`     | v1 | `email` | `email` (`email_core`), `negotiation` | `thread_id`, `message_id` |
-| `NegotiationAnalysisAdded` | v1 | `freight-negotiation` | — | `thread_id`, `analysis_id`, `status` (`AnalysisVerdict`) |
+| `NegotiationAnalysisAdded` | v1 | `freight-negotiation` | `negotiation` (`OfferVerdictApplier`) | `thread_id`, `analysis_id`, `status` (`AnalysisVerdict`) |
 | `OfferContextCreated`      | v1 | `timocom` | — | `offer_id` |
 | `OfferLifecycleChanged`    | v1 | `freight-negotiation` | — | `offer_id`, `old_lifecycle`, `new_lifecycle` (`OfferLifecycle`) |
 | `OfferLastVerdictChanged`  | v1 | `freight-negotiation` | — | `offer_id`, `old_verdict?`, `new_verdict` (`AnalysisVerdict`) |
@@ -86,6 +87,18 @@ outbox/сериализатор НЕ попадают, иначе домен и 
 | `OutboundMessageRequested` | `email` (`email_core`) | `email` (`email_outbound`) | `thread_id`, `message_id`, `to_email`, `subject`, `body`, `in_reply_to?`, `references?`, `external_thread_id?` |
 | `OutboundMessageSent`      | `email` (`email_outbound`) | `email` (`email_core`) | `thread_id`, `message_id`, `external_thread_id`, `external_message_id`, `sent_at` |
 | `OutboundMessageFailed`    | `email` (`email_outbound`) | `email` (`email_core`) | `thread_id`, `message_id`, `reason` |
+
+### Интеграционное событие ручного запуска (вне доменного outbox)
+
+Команда-императив «прогнать анализ сейчас» (кнопка ✉️), а не доменный факт: едет по
+тому же стриму прямым `XADD`, в доменный outbox не попадает (ADR-0013, по образцу
+`OutboundMessage*`). Защита от дабл-сенда — Redis-замок `manual_analysis:<thread_id>`
+(берёт издатель до `XADD`, снимает потребитель). Издатель (`telegram`, кнопка ✉️)
+приедет на шаге telegram — пока у события только потребители.
+
+| Событие | Издатель (роль) | Подписчик(и) (роль) | Полезная нагрузка (поверх `occurred_at`) |
+|---------|-----------------|---------------------|------------------------------------------|
+| `ManualAnalysisRequested` | `telegram` (✉️; позже) | `negotiation` (`negotiation_manual` — анализ без гейта), `email` (`email_core` — переотправка welcome, если переписка не началась) | `thread_id` |
 
 > Правило DDD (PERMANENT): между контекстами — только события/ACL, без прямых
 > вызовов и без общей БД.

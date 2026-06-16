@@ -26,7 +26,7 @@ from app.platform.persistence.threads import SqlAlchemyThreadRepository
 from domain.aggregates import OfferContext, Thread
 from domain.entities import Message, NegotiationAnalysis
 from domain.ports import NegotiationAnalyzer
-from domain.value_objects import MessageId, ThreadId
+from domain.value_objects import AnalysisVerdict, MessageId, ThreadId
 
 
 class NegotiationPipeline:
@@ -48,11 +48,11 @@ class NegotiationPipeline:
         message_id: MessageId,
         *,
         trigger: str,
-    ) -> None:
-        """LLM-анализ треда (вне транзакции) + persist анализа/ответа.
-
-        `trigger` — `incoming` (с send-time re-check `on_hold`). Идемпотентность —
-        повторная проверка по `message_id` в транзакции persist.
+    ) -> AnalysisVerdict | None:
+        """LLM-анализ треда (вне транзакции) + persist анализа/ответа. Возвращает вердикт
+        применённого анализа (или `None`, если анализ не записан в этом цикле — тред
+        исчез или уже проанализирован). Вердикт нужен входящему пути для авто-Hold.
+        `trigger` — `incoming` (гейт+re-check) | `manual` (без них; лог + send-policy).
         """
         analysis = await self._analyzer.analyze(thread, offer, datetime.now(tz=UTC).date())
         decision = await self._persist(thread.id, message_id, analysis, trigger=trigger)
@@ -66,6 +66,7 @@ class NegotiationPipeline:
             reason=decision.value if decision is not None else None,
             trigger=trigger,
         )
+        return analysis.status if decision is not None else None
 
     async def _persist(
         self,
@@ -111,6 +112,7 @@ class NegotiationPipeline:
                 threshold=self._settings.negotiation_confidence_threshold,
                 offer_on_hold=offer_on_hold,
                 is_latest_inbound=is_latest_inbound,
+                suppress_hold_triggers=(trigger == "incoming"),
             )
             if decision is SendDecision.SENT:
                 thread.add_message(
