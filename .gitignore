@@ -1,0 +1,82 @@
+# Скомпилированные / оптимизированные / DLL-файлы
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Дистрибутивы и сборка
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Виртуальные окружения
+.venv/
+venv/
+env/
+
+# uv
+.uv-cache/
+
+# Файлы окружения
+.env
+.env.local
+.env.*.local
+
+# Тесты и покрытие
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+coverage.xml
+*.cover
+
+# Тайп-чекеры
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+
+# Линтеры
+.ruff_cache/
+
+# IDE / редакторы
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ОС
+.DS_Store
+Thumbs.db
+
+# Локально для проекта
+postgres_data/
+*.log
+
+# gbrain (маркер источника знаниевого индекса)
+.gbrain-source
+
+# ИИ-агент и SDD-фреймворк (локально; в удалённый репозиторий не пушим)
+# Конфиг Claude Code: команды, скиллы, локальные настройки.
+.claude/
+# spec-kit: сам фреймворк (templates/scripts/extensions/integrations) и его
+# процессный слой (.specify/memory/constitution.md). Версия фиксируется
+# локально по .specify/init-options.json.
+.specify/
+
+# Эфемерный слой spec-kit: спеки/планы/задачи по фичам (specs/<feature>/…).
+/specs/
+
+# Знаниевый/правиловый слой ИИ-агента — по решению владельца тоже только
+# локально, в удалённый репозиторий не пушим:
+#   - CLAUDE.md (корневая конституция и per-context */CLAUDE.md);
+#   - .rules/ (обязательные правила оформления кода, которым следует агент).
+# Из знаниевого слоя в git остаются docs/ (кроме workflow.md) и ARCHITECTURE.md.
+CLAUDE.md
+.rules/
+
+# Описание флоу разработки — тоже только локально.
+/docs/workflow.md

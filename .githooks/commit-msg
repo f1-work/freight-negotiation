@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# commit-msg: страж PERMANENT-региона CLAUDE.md.
+#
+# PERMANENT = от начала файла до строки с маркером "END PERMANENT" (включительно).
+# Этот регион неизменяем инструментами. Изменение PERMANENT в коммите разрешено
+# ТОЛЬКО если в сообщении коммита есть токен ALLOW-CONSTITUTION-CHANGE.
+#
+# Механика: сравниваем sha256 PERMANENT в STAGED-версии файла (то, что реально
+# коммитится) с sha256 PERMANENT в HEAD (последняя зафиксированная версия).
+# Различие => PERMANENT правится этим коммитом => требуем токен.
+# Правки PERMANENT в рабочей копии без коммита хук НЕ трогает — гейтим только то,
+# что фиксируется.
+set -euo pipefail
+
+MSG_FILE="$1"
+FILE="CLAUDE.md"
+MARKER="END PERMANENT"
+
+# Извлечь PERMANENT из stdin: печатаем строки до маркера включительно, затем стоп.
+extract_permanent() { awk -v m="$MARKER" '{print} index($0,m){exit}'; }
+
+# sha256 (macOS: shasum; Linux: sha256sum)
+sha() { if command -v shasum >/dev/null 2>&1; then shasum -a 256; else sha256sum; fi | awk '{print $1}'; }
+
+# Самый первый коммит (нет HEAD) или файл не в индексе — пропускаем: этот коммит
+# и есть ратификация PERMANENT.
+git rev-parse --verify HEAD >/dev/null 2>&1 || exit 0
+git ls-files --error-unmatch "$FILE" >/dev/null 2>&1 || exit 0
+
+NEW="$(git show ":$FILE"     2>/dev/null | extract_permanent | sha)"
+OLD="$(git show "HEAD:$FILE" 2>/dev/null | extract_permanent | sha)"
+
+if [ "$NEW" != "$OLD" ]; then
+  if grep -q 'ALLOW-CONSTITUTION-CHANGE' "$MSG_FILE"; then
+    echo "commit-msg: PERMANENT изменён — разрешено токеном ALLOW-CONSTITUTION-CHANGE."
+    exit 0
+  fi
+  {
+    echo "‼ commit-msg: PERMANENT-регион $FILE изменён без разрешения."
+    echo "  PERMANENT неизменяем инструментами (см. META-ПРАВИЛО в $FILE)."
+    echo "  Если правка осознанная — добавь токен ALLOW-CONSTITUTION-CHANGE"
+    echo "  в сообщение коммита и повтори."
+  } >&2
+  exit 1
+fi
+exit 0

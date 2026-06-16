@@ -1,0 +1,41 @@
+# Безопасность: уязвимые зависимости (pip-audit) и секреты (gitleaks).
+# SAST в ruff (правила S). Отдельно от ci.yml, чтобы основной
+# пайплайн оставался lint / format / mypy / test.
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"   # еженедельно — ловить новые CVE на уже вмёрженном коде
+
+permissions:
+  contents: read
+
+jobs:
+  deps:
+    name: Уязвимые зависимости (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v8.2.0
+        with:
+          enable-cache: true
+      - name: Экспорт locked-зависимостей
+        run: uv export --format requirements-txt --no-emit-project --no-hashes > requirements.txt
+      - name: Аудит
+        run: uvx pip-audit -r requirements.txt
+
+  secrets:
+    name: Секреты (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      # gitleaks CLI через Docker вместо gitleaks-action: без лицензии для
+      # org-репозиториев. Первая линия защиты — нативный secret scanning +
+      # push protection в Settings (см. docs/workflow.md).
+      - name: Скан секретов
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest \
+            detect --source=/repo --no-git --redact --verbose

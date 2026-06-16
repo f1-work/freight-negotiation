@@ -1,0 +1,29 @@
+# Авто-PR на обновление зависимостей: Python (uv) и версии GitHub Actions.
+version: 2
+updates:
+  # Python: нативная поддержка uv — Dependabot читает pyproject.toml и uv.lock.
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "deps"
+    groups:
+      # Два PR за цикл: dev-инструменты и рантайм-зависимости. Включены
+      # все типы обновлений, включая major — иначе мажоры уедут отдельными PR.
+      # Списки — по pyproject: dev-группа vs [project].dependencies.
+      # При добавлении нового dev-инструмента — дополнить его patterns.
+      dev-dependencies:
+        patterns: ["ruff", "mypy", "pytest*"]
+      runtime-dependencies:
+        patterns: ["*"]
+        exclude-patterns: ["ruff", "mypy", "pytest*"]
+
+  # Версии экшенов в самих workflow (actions/checkout, astral-sh/setup-uv, …).
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"

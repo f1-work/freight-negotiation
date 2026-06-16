@@ -1,0 +1,37 @@
+# Ворота качества: те же команды, что гоняются локально (ruff check / ruff format / mypy / pytest).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+
+      # Major-алиаса v8 у setup-uv нет — пиним точный тег.
+      - uses: astral-sh/setup-uv@v8.2.0
+        with:
+          enable-cache: true
+
+      # Лок пока не коммитим — uv sync сам резолвит и создаёт uv.lock на каждом
+      # прогоне. Когда появится код и uv.lock будет закоммичен — верни флаг
+      # --frozen (ставит ровно залоченные версии, не перерешает, падает без лока).
+      - name: Установка зависимостей
+        run: uv sync
+
+      - name: Линт
+        run: uv run ruff check src tests scripts
+
+      - name: Формат
+        run: uv run ruff format --check src tests scripts
+
+      - name: Типы
+        run: uv run mypy src
+
+      - name: Тесты
+        run: uv run pytest -q
