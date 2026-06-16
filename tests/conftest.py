@@ -24,11 +24,13 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
 from app.platform.config import Settings, get_settings
+from app.platform.db.engine import create_session_factory
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -121,6 +123,27 @@ async def db_session(db_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
 
     async with db_engine.begin() as conn:
         await conn.execute(text(f"TRUNCATE {_CORE_TABLES} RESTART IDENTITY CASCADE"))
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def api_client(
+    db_engine: AsyncEngine,
+    db_session: AsyncSession,
+) -> AsyncIterator[AsyncClient]:
+    """HTTP-клиент над FastAPI-приложением `api`, привязанным к тестовой БД.
+
+    `create_app(session_factory=...)` кладёт фабрику в `app.state` сразу (ASGI-
+    транспорт lifespan не запускает). Зависимость от `db_session` гарантирует
+    пост-тестовый TRUNCATE даже если тест писал только через HTTP.
+    """
+    # Импорт здесь, а не на уровне модуля: тянет FastAPI-приложение только когда
+    # тест реально просит HTTP-клиент.
+    from app.api.app import create_app
+
+    app = create_app(session_factory=create_session_factory(db_engine))
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
 
 
 @pytest_asyncio.fixture(loop_scope="session")

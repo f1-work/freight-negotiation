@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TimoCom · Search Filters</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;0,700;0,800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* neutrals */
+    --bg:        #eef1f5;
+    --surface:   #ffffff;
+    --surface-2: #f7f9fb;
+    --line:      #e4e8ee;
+    --line-2:    #d3d9e2;
+    --ink:       #131922;
+    --ink-2:     #4a5568;
+    --ink-3:     #8a94a4;
+    /* accent */
+    --accent:    #1b54e0;
+    --accent-ink:#1140be;
+    --accent-soft:#e7eeff;
+    --accent-soft-2:#f1f5ff;
+    /* origin / destination */
+    --from:      #0c9f6e;
+    --from-soft: #e4f6ef;
+    --to:        #1b54e0;
+    --to-soft:   #e7eeff;
+    --danger:    #e0414c;
+    --danger-soft:#fdeced;
+    /* shape */
+    --r-lg: 20px;
+    --r-md: 13px;
+    --r-sm: 9px;
+    --shadow-card: 0 1px 2px rgba(19,25,34,.04), 0 8px 24px -12px rgba(19,25,34,.12);
+    --shadow-pop: 0 12px 40px -12px rgba(19,25,34,.28);
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; }
+  body{
+    font-family:"Hanken Grotesk", system-ui, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 100% -10%, #e8edff 0%, rgba(232,237,255,0) 55%),
+      var(--bg);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  button{ font-family:inherit; cursor:pointer; }
+  input{ font-family:inherit; }
+
+  /* ---------- App bar ---------- */
+  .appbar{
+    height:60px;
+    display:flex; align-items:center; gap:28px;
+    padding:0 28px;
+    background:rgba(255,255,255,.72);
+    backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+    position:sticky; top:0; z-index:40;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:-.02em; font-size:18px;}
+  .brand .mark{
+    width:28px;height:28px;border-radius:8px;
+    background:linear-gradient(135deg,var(--accent),#3f74ff);
+    display:flex;align-items:center;justify-content:center;color:#fff;
+    box-shadow:0 4px 12px -2px rgba(27,84,224,.5);
+  }
+  .brand .mark svg{ width:16px;height:16px; }
+  .nav{ display:flex; gap:4px; margin-left:8px; }
+  .nav a{
+    text-decoration:none; color:var(--ink-2);
+    font-size:14px; font-weight:600; padding:8px 14px; border-radius:9px;
+    transition:.15s;
+  }
+  .nav a:hover{ background:var(--surface-2); color:var(--ink); }
+  .nav a.active{ background:var(--ink); color:#fff; }
+  .appbar .spacer{ flex:1; }
+  .av{ width:32px;height:32px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line);
+       display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:var(--ink-2);}
+
+  /* ---------- Layout ---------- */
+  .wrap{ max-width:1080px; margin:0 auto; padding:34px 28px 48px; }
+  .page-head{ margin-bottom:26px; }
+  .head-row{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .page-head h1{ margin:0; font-size:27px; font-weight:800; letter-spacing:-.025em; }
+  .page-head p{ margin:6px 0 0; color:var(--ink-2); font-size:15px; }
+  .api-status{ display:none; align-items:center; gap:7px; font-size:12.5px; font-weight:600; padding:5px 11px; border-radius:99px; white-space:nowrap; }
+  .api-status::before{ content:''; width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .api-status.loading{ background:#eef1f5; color:var(--ink-3); }
+  .api-status.ok{ background:var(--from-soft); color:var(--from); }
+  .api-status.warn{ background:#fff4e1; color:#c47900; }
+
+  .grid{ display:grid; grid-template-columns: 1.35fr 1fr; gap:20px; align-items:stretch; }
+  @media (max-width:880px){ .grid{ grid-template-columns:1fr; } }
+
+  .card{
+    background:var(--surface); border:1px solid var(--line);
+    border-radius:var(--r-lg); box-shadow:var(--shadow-card);
+  }
+  .card-head{
+    display:flex; align-items:center; gap:11px;
+    padding:18px 22px; border-bottom:1px solid var(--line);
+  }
+  .card-head .ic{
+    width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    background:var(--accent-soft); color:var(--accent-ink);
+  }
+  .card-head .ic svg{ width:18px;height:18px; }
+  .card-head > div{ min-width:0; }
+  .card-head h2{ margin:0; font-size:15px; font-weight:700; letter-spacing:-.01em; white-space:nowrap; line-height:1.25; }
+  .card-head .sub{ margin:2px 0 0; font-size:12.5px; color:var(--ink-3); font-weight:500; white-space:nowrap; line-height:1.2;}
+  .card-body{ padding:20px 22px; }
+
+  /* ---------- Route card ---------- */
+  .route{ position:relative; }
+  .route-line{ position:absolute; left:38px; top:54px; bottom:56px; width:2px;
+    background:repeating-linear-gradient(var(--line-2) 0 5px, transparent 5px 11px); }
+  .leg{ position:relative; padding-left:0; }
+  .leg + .leg{ margin-top:8px; }
+
+  .leg-head{ display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .pin{ width:34px;height:34px;border-radius:50%; flex:none; display:flex;align-items:center;justify-content:center;
+        position:relative; z-index:2; }
+  .pin svg{ width:16px;height:16px; }
+  .leg.from .pin{ background:var(--from-soft); color:var(--from); }
+  .leg.to   .pin{ background:var(--to-soft);   color:var(--to); }
+  .leg-label{ font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+  .leg.from .leg-label{ color:var(--from); }
+  .leg.to   .leg-label{ color:var(--to); }
+  .leg-sub{ font-size:12.5px; color:var(--ink-3); font-weight:500; }
+
+  .rows{ display:flex; flex-direction:column; gap:10px; padding-left:46px; }
+
+  .country-row{
+    border:1px solid var(--line); border-radius:var(--r-md); background:var(--surface-2);
+    padding:11px 12px; transition:.15s;
+  }
+  .country-row:focus-within{ border-color:var(--accent); background:#fff; box-shadow:0 0 0 3px var(--accent-soft);}
+  .cr-top{ display:flex; align-items:center; gap:10px; }
+  .flag{ width:26px;height:19px;border-radius:4px;object-fit:cover;border:1px solid var(--line-2); flex:none; }
+  .csel{ position:relative; }
+  .csel select{
+    appearance:none; border:1px solid var(--line-2); background:#fff; color:var(--ink);
+    font-weight:700; font-size:14px; padding:7px 30px 7px 11px; border-radius:8px; cursor:pointer;
+  }
+  .csel select:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft);}
+  .csel .chev{ position:absolute; right:9px; top:50%; transform:translateY(-50%); pointer-events:none; color:var(--ink-3); }
+  .csel .chev svg{ width:15px;height:15px; }
+  .cr-grow{ flex:1; }
+  .icon-btn{
+    width:32px;height:32px;border-radius:8px;border:1px solid var(--line-2);background:#fff;color:var(--ink-2);
+    display:flex;align-items:center;justify-content:center; transition:.15s; flex:none;
+  }
+  .icon-btn svg{ width:16px;height:16px; }
+  .icon-btn:hover{ background:var(--surface-2); color:var(--ink); }
+  .icon-btn.danger:hover{ background:var(--danger-soft); color:var(--danger); border-color:var(--danger); }
+
+  .codes{ display:flex; flex-wrap:wrap; gap:7px; margin-top:11px; padding-top:11px; border-top:1px dashed var(--line); }
+  .codes.empty{ border-top:0; margin-top:0; padding-top:0; }
+  .chip{
+    display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 5px 0 11px;
+    border-radius:8px; background:var(--accent-soft-2); border:1px solid #dbe6ff;
+  }
+  .chip input{
+    width:46px; border:0; background:transparent; font-family:var(--mono); font-weight:600;
+    font-size:13px; color:var(--accent-ink); outline:none; text-align:left;
+  }
+  .chip .x{ width:19px;height:19px;border-radius:5px;border:0;background:transparent;color:#7d97d6;
+            display:flex;align-items:center;justify-content:center; }
+  .chip .x:hover{ background:#fff; color:var(--danger); }
+  .chip .x svg{ width:13px;height:13px; }
+  .add-code{
+    height:30px; padding:0 12px; border-radius:8px; border:1px dashed var(--line-2); background:transparent;
+    color:var(--ink-2); font-weight:600; font-size:13px; display:inline-flex; align-items:center; gap:6px;
+  }
+  .add-code:hover{ border-color:var(--accent); color:var(--accent); background:var(--accent-soft-2); }
+  .add-code svg{ width:14px;height:14px; }
+
+  .add-country{
+    margin:12px 0 0 46px; height:38px; padding:0 14px; border-radius:10px;
+    border:1px dashed var(--line-2); background:transparent; color:var(--ink-2);
+    font-weight:600; font-size:13.5px; display:inline-flex; align-items:center; gap:7px; transition:.15s;
+  }
+  .add-country:hover{ border-color:var(--accent); color:var(--accent); background:var(--accent-soft-2); }
+  .add-country svg{ width:16px;height:16px; }
+
+  /* swap button between legs */
+  .swap{
+    position:absolute; left:24px; top:50%; transform:translateY(-50%);
+    width:28px;height:28px;border-radius:50%; background:#fff; border:1px solid var(--line-2);
+    display:flex;align-items:center;justify-content:center; color:var(--ink-2); z-index:3;
+    box-shadow:0 2px 6px rgba(19,25,34,.08);
+  }
+  .swap:hover{ color:var(--accent); border-color:var(--accent); }
+  .swap svg{ width:15px;height:15px; }
+
+  /* ---------- Vehicle card ---------- */
+  .field + .field{ margin-top:24px; }
+  .field-label{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:13px; }
+  .field-label .name{ font-size:13.5px; font-weight:700; }
+  .field-label .val{ font-family:var(--mono); font-size:13px; font-weight:600; color:var(--accent-ink);
+                     background:var(--accent-soft); padding:3px 9px; border-radius:7px; }
+
+  /* dual range slider */
+  .range{ position:relative; height:34px; }
+  .range .track{ position:absolute; top:50%; left:0; right:0; height:5px; transform:translateY(-50%);
+                 background:var(--line); border-radius:99px; }
+  .range .fill{ position:absolute; top:50%; height:5px; transform:translateY(-50%);
+                background:linear-gradient(90deg,var(--accent),#4f7bff); border-radius:99px; }
+  .range input[type=range]{
+    position:absolute; top:0; left:0; width:100%; height:34px; margin:0; background:transparent;
+    pointer-events:none; -webkit-appearance:none; appearance:none;
+  }
+  .range input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; pointer-events:all; width:20px;height:20px;border-radius:50%;
+    background:#fff; border:2px solid var(--accent); cursor:grab; box-shadow:0 2px 8px rgba(27,84,224,.35);
+  }
+  .range input[type=range]::-webkit-slider-thumb:active{ cursor:grabbing; transform:scale(1.1); }
+  .range input[type=range]::-moz-range-thumb{
+    pointer-events:all; width:20px;height:20px;border-radius:50%; background:#fff;
+    border:2px solid var(--accent); cursor:grab; box-shadow:0 2px 8px rgba(27,84,224,.35);
+  }
+  .range-scale{ display:flex; justify-content:space-between; margin-top:4px;
+                font-family:var(--mono); font-size:11px; color:var(--ink-3); }
+
+  /* body type toggles */
+  .body-grid{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  @media (max-width:560px){ .body-grid{ grid-template-columns:1fr; } }
+  .body-opt{
+    border:1px solid var(--line-2); border-radius:var(--r-md); background:var(--surface-2);
+    padding:14px 12px; text-align:left; transition:.15s; position:relative; display:flex; flex-direction:column; gap:9px;
+  }
+  .body-opt:hover{ border-color:var(--line-2); background:#fff; }
+  .body-opt .bic{ width:32px;height:32px;border-radius:9px;background:#fff;border:1px solid var(--line);
+                  display:flex;align-items:center;justify-content:center;color:var(--ink-3); transition:.15s; }
+  .body-opt .bic svg{ width:19px;height:19px; }
+  .body-opt .bname{ font-size:13.5px;font-weight:700; }
+  .body-opt .check{ position:absolute; top:11px; right:11px; width:19px;height:19px;border-radius:6px;
+                    border:1.5px solid var(--line-2); background:#fff; display:flex;align-items:center;justify-content:center;
+                    color:#fff; transition:.15s; }
+  .body-opt .check svg{ width:13px;height:13px; opacity:0; transform:scale(.6); transition:.15s; }
+  .body-opt.on{ border-color:var(--accent); background:var(--accent-soft-2); }
+  .body-opt.on .bic{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .body-opt.on .check{ background:var(--accent); border-color:var(--accent); }
+  .body-opt.on .check svg{ opacity:1; transform:scale(1); }
+
+  /* tips */
+  .tips{ margin-top:20px; }
+  .tips .card-body{ padding:18px 22px; }
+  .tip{ display:flex; gap:11px; align-items:flex-start; font-size:13.5px; color:var(--ink-2); line-height:1.5; }
+  .tip + .tip{ margin-top:13px; }
+  .tip .ti{ width:22px;height:22px;border-radius:7px;background:var(--accent-soft);color:var(--accent-ink);
+            display:flex;align-items:center;justify-content:center;flex:none; }
+  .tip .ti svg{ width:13px;height:13px; }
+
+  /* ---------- Sticky action bar ---------- */
+  /* ---------- Form actions footer ---------- */
+  .form-actions{
+    margin-top:20px; background:var(--surface); border:1px solid var(--line);
+    border-radius:var(--r-lg); box-shadow:var(--shadow-card); padding:16px 20px;
+    display:flex; flex-direction:column; gap:14px;
+  }
+  .fa-buttons{ display:flex; gap:10px; }
+  .summary{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .sum{ display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink-2); }
+  .sum b{ color:var(--ink); font-weight:700; }
+  .sum .sic{ color:var(--ink-3); display:flex; }
+  .sum .sic svg{ width:15px;height:15px; }
+  .sum-div{ width:1px; height:20px; background:var(--line); }
+  .btn-ghost{ height:44px; padding:0 18px; border-radius:11px; border:1px solid var(--line-2); background:#fff;
+              color:var(--ink-2); font-weight:600; font-size:14px; }
+  .btn-ghost:hover{ background:var(--surface-2); color:var(--ink); }
+  .btn-apply{
+    flex:1; height:44px; padding:0 26px; border-radius:11px; border:0;
+    background:linear-gradient(135deg,var(--accent),#3f74ff); color:#fff; font-weight:700; font-size:14.5px;
+    display:flex; align-items:center; justify-content:center; gap:9px; box-shadow:0 8px 20px -6px rgba(27,84,224,.55); transition:.15s;
+  }
+  .btn-apply:hover{ transform:translateY(-1px); box-shadow:0 12px 26px -6px rgba(27,84,224,.6); }
+  .btn-apply:active{ transform:translateY(0); }
+  .btn-apply svg{ width:17px;height:17px; }
+
+  .toast{
+    position:fixed; bottom:32px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:var(--ink); color:#fff; padding:13px 20px; border-radius:12px; font-size:14px; font-weight:600;
+    display:flex; align-items:center; gap:10px; box-shadow:var(--shadow-pop); opacity:0; pointer-events:none;
+    transition:.3s; z-index:60;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .toast svg{ width:18px;height:18px; color:#4ade80; }
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <div class="page-head">
+    <div class="head-row">
+      <h1>Search filters</h1>
+      <span class="api-status" id="apiStatus"></span>
+    </div>
+    <p>Define your lanes and vehicle requirements — we'll match freight offers from the TimoCom exchange.</p>
+  </div>
+
+  <div class="grid">
+    <!-- ============ ROUTE CARD ============ -->
+    <section class="card route">
+      <div class="card-head">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span>
+        <div>
+          <h2>Route</h2>
+          <p class="sub">Origin and destination areas</p>
+        </div>
+      </div>
+      <div class="card-body" style="position:relative;">
+        <div class="route-line"></div>
+
+        <button class="swap" id="swapBtn" title="Swap origin & destination">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 3 4 4-4 4"/><path d="M21 7H9"/><path d="m7 21-4-4 4-4"/><path d="M3 17h12"/></svg>
+        </button>
+
+        <!-- FROM -->
+        <div class="leg from">
+          <div class="leg-head">
+            <span class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></span>
+            <div>
+              <div class="leg-label">From</div>
+              <div class="leg-sub">Loading areas</div>
+            </div>
+          </div>
+          <div class="rows" id="rows-from"></div>
+          <button class="add-country" data-leg="from">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            Add origin country
+          </button>
+        </div>
+
+        <!-- TO -->
+        <div class="leg to" style="margin-top:18px;">
+          <div class="leg-head">
+            <span class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>
+            <div>
+              <div class="leg-label">To</div>
+              <div class="leg-sub">Unloading areas</div>
+            </div>
+          </div>
+          <div class="rows" id="rows-to"></div>
+          <button class="add-country" data-leg="to">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            Add destination country
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VEHICLE CARD ============ -->
+    <div>
+      <section class="card">
+        <div class="card-head">
+          <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17h4V5H2v12h3"/><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span>
+          <div>
+            <h2>Vehicle requirements</h2>
+            <p class="sub">Dimensions & body type</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <!-- length -->
+          <div class="field">
+            <div class="field-label">
+              <span class="name">Loading length</span>
+              <span class="val" id="lenVal">1 – 100 m</span>
+            </div>
+            <div class="range" data-range="len" data-min="1" data-max="100" data-unit="m">
+              <div class="track"></div><div class="fill"></div>
+              <input type="range" class="lo" min="1" max="100" value="1">
+              <input type="range" class="hi" min="1" max="100" value="100">
+            </div>
+            <div class="range-scale"><span>1 m</span><span>100 m</span></div>
+          </div>
+          <!-- weight -->
+          <div class="field">
+            <div class="field-label">
+              <span class="name">Total weight</span>
+              <span class="val" id="wtVal">1 – 100 t</span>
+            </div>
+            <div class="range" data-range="wt" data-min="1" data-max="100" data-unit="t">
+              <div class="track"></div><div class="fill"></div>
+              <input type="range" class="lo" min="1" max="100" value="1">
+              <input type="range" class="hi" min="1" max="100" value="100">
+            </div>
+            <div class="range-scale"><span>1 t</span><span>100 t</span></div>
+          </div>
+
+          <!-- body types -->
+          <div class="field">
+            <div class="field-label"><span class="name">Body type</span></div>
+            <div class="body-grid" id="bodyGrid">
+              <button class="body-opt on" data-body="CURTAIN_SIDER">
+                <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+                <span class="bic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="11" rx="1"/><path d="M3 10h18"/><path d="M8 6v11"/><path d="M13 6v11"/></svg></span>
+                <span class="bname">Curtain</span>
+              </button>
+              <button class="body-opt on" data-body="MEGA">
+                <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+                <span class="bic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17V8l4-3h10a2 2 0 0 1 2 2v10"/><path d="M3 13h16"/></svg></span>
+                <span class="bname">Mega</span>
+              </button>
+              <button class="body-opt on" data-body="TAUTLINER">
+                <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+                <span class="bic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="11" rx="1"/><path d="M7 6v11M11 6v11M15 6v11"/></svg></span>
+                <span class="bname">Tautliner</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- form actions -->
+      <div class="form-actions">
+        <div class="summary">
+          <div class="sum"><span class="sic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg></span><span id="sumRoute"><b>DE</b> → <b>IT</b></span></div>
+          <div class="sum-div"></div>
+          <div class="sum"><span class="sic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span><span id="sumBody"><b>3</b> body types</span></div>
+        </div>
+        <div class="fa-buttons">
+          <button class="btn-ghost" id="resetBtn">Reset</button>
+          <button class="btn-apply" id="applyBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            Apply filters
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg><span>Filters applied</span></div>
+
+<script>
+const COUNTRIES = [
+  {code:'DE', name:'Germany'},{code:'IT', name:'Italy'},
+  {code:'FR', name:'France'},{code:'PL', name:'Poland'},
+  {code:'NL', name:'Netherlands'},{code:'ES', name:'Spain'},
+  {code:'BE', name:'Belgium'},{code:'AT', name:'Austria'},
+];
+const flag = c => `https://flagcdn.com/w40/${c.toLowerCase()}.png`;
+
+// ---- state ----
+const state = {
+  from: [{country:'DE', codes:[]}],
+  to:   [{country:'IT', codes:[]}],
+};
+
+const ICON = {
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+};
+
+function renderLeg(leg){
+  const host = document.getElementById('rows-'+leg);
+  host.innerHTML = '';
+  state[leg].forEach((row, i) => {
+    const el = document.createElement('div');
+    el.className = 'country-row';
+    const opts = COUNTRIES.map(c=>`<option value="${c.code}" ${c.code===row.country?'selected':''}>${c.code} · ${c.name}</option>`).join('');
+    const codes = row.codes.map((code,ci)=>`
+      <span class="chip">
+        <input type="text" value="${code}" maxlength="6" placeholder="00" data-ci="${ci}">
+        <button class="x" data-removecode="${ci}">${ICON.x}</button>
+      </span>`).join('');
+    el.innerHTML = `
+      <div class="cr-top">
+        <img class="flag" src="${flag(row.country)}" alt="${row.country}">
+        <div class="csel">
+          <select data-country>${opts}</select>
+          <span class="chev">${ICON.chev}</span>
+        </div>
+        <span class="cr-grow"></span>
+        <button class="icon-btn danger" data-removerow title="Remove country" ${state[leg].length===1?'style="opacity:.4;pointer-events:none"':''}>${ICON.trash}</button>
+      </div>
+      <div class="codes ${row.codes.length?'':'empty'}" style="${row.codes.length?'':'margin-top:11px'}">
+        ${codes}
+        <button class="add-code" data-addcode>${ICON.plus} Postal area</button>
+      </div>`;
+
+    el.querySelector('[data-country]').addEventListener('change', e=>{ row.country=e.target.value; renderLeg(leg); updateSummary(); });
+    el.querySelector('[data-removerow]').addEventListener('click', ()=>{ state[leg].splice(i,1); renderLeg(leg); updateSummary(); });
+    el.querySelector('[data-addcode]').addEventListener('click', ()=>{ row.codes.push(''); renderLeg(leg);
+      const inputs = host.querySelectorAll('.country-row')[i].querySelectorAll('.chip input'); inputs[inputs.length-1]?.focus(); });
+    el.querySelectorAll('[data-ci]').forEach(inp=> inp.addEventListener('input', e=>{ row.codes[+e.target.dataset.ci]=e.target.value.replace(/[^0-9A-Za-z]/g,''); }));
+    el.querySelectorAll('[data-removecode]').forEach(b=> b.addEventListener('click', e=>{ row.codes.splice(+e.currentTarget.dataset.removecode,1); renderLeg(leg); }));
+    host.appendChild(el);
+  });
+}
+
+document.querySelectorAll('.add-country').forEach(btn=>{
+  btn.addEventListener('click', ()=>{ const leg=btn.dataset.leg; state[leg].push({country:'DE', codes:[]}); renderLeg(leg); updateSummary(); });
+});
+
+document.getElementById('swapBtn').addEventListener('click', ()=>{
+  const t = state.from; state.from = state.to; state.to = t;
+  renderLeg('from'); renderLeg('to'); updateSummary();
+});
+
+// ---- dual range ----
+function initRange(box){
+  const lo = box.querySelector('.lo'), hi = box.querySelector('.hi'), fill = box.querySelector('.fill');
+  const min = +box.dataset.min, max = +box.dataset.max, unit = box.dataset.unit;
+  const valEl = document.getElementById(box.dataset.range==='len'?'lenVal':'wtVal');
+  function paint(){
+    let a=+lo.value, b=+hi.value;
+    if(a>b){ [a,b]=[b,a]; }
+    const pa=(a-min)/(max-min)*100, pb=(b-min)/(max-min)*100;
+    fill.style.left=pa+'%'; fill.style.width=(pb-pa)+'%';
+    valEl.textContent = `${a} – ${b} ${unit}`;
+  }
+  function fix(){ if(+lo.value > +hi.value){ const m=+lo.value; lo.value=hi.value; hi.value=m; } }
+  lo.addEventListener('input', ()=>{ fix(); paint(); });
+  hi.addEventListener('input', ()=>{ fix(); paint(); });
+  paint();
+}
+document.querySelectorAll('.range').forEach(initRange);
+
+// ---- body types ----
+document.querySelectorAll('.body-opt').forEach(opt=>{
+  opt.addEventListener('click', ()=>{ opt.classList.toggle('on'); updateSummary(); });
+});
+
+// ---- summary ----
+function updateSummary(){
+  const f = [...new Set(state.from.map(r=>r.country))].join('/');
+  const t = [...new Set(state.to.map(r=>r.country))].join('/');
+  document.getElementById('sumRoute').innerHTML = `<b>${f||'—'}</b> → <b>${t||'—'}</b>`;
+  const n = document.querySelectorAll('.body-opt.on').length;
+  document.getElementById('sumBody').innerHTML = `<b>${n}</b> body type${n===1?'':'s'}`;
+}
+
+// ---- API (same contract as the Vue example) ----
+const FILTERS_API_URL = '/api/filters/';
+
+// default mock — used when the backend is unreachable (mirrors the mock in FiltersView.vue)
+const DEFAULT_FILTERS = {
+  lengthRange_m: { inclusiveMinimum:1, inclusiveMaximum:100 },
+  weightRange_t: { inclusiveMinimum:1, inclusiveMaximum:100 },
+  startLocation:       { objectType:'postalCodeAreasArray', postalCodeAreas:[{ country:'DE', postalCodes:[] }] },
+  destinationLocation: { objectType:'postalCodeAreasArray', postalCodeAreas:[{ country:'IT', postalCodes:[] }] },
+  vehicleProperties:   { body:['CURTAIN_SIDER','MEGA','TAUTLINER'] },
+};
+
+const statusEl = document.getElementById('apiStatus');
+function setStatus(text, kind){
+  statusEl.textContent = text;
+  statusEl.className = 'api-status ' + (kind || '');
+  statusEl.style.display = text ? 'inline-flex' : 'none';
+}
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.querySelector('span').textContent = msg;
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+function setRange(key, min, max){
+  const box = [...document.querySelectorAll('.range')].find(b=>b.dataset.range===key);
+  if(!box) return;
+  if(min!=null) box.querySelector('.lo').value = min;
+  if(max!=null) box.querySelector('.hi').value = max;
+  initRange(box);
+}
+
+// populate the whole form from a backend filters object
+function applyLoadedFilters(f){
+  const toRows = (areas, fallback) => {
+    const list = (areas?.postalCodeAreas || []).map(a => ({ country:a.country, codes:[...(a.postalCodes||[])].map(String) }));
+    return list.length ? list : [{ country:fallback, codes:[] }];
+  };
+  state.from = toRows(f.startLocation, 'DE');
+  state.to   = toRows(f.destinationLocation, 'IT');
+
+  setRange('len', f.lengthRange_m?.inclusiveMinimum, f.lengthRange_m?.inclusiveMaximum);
+  setRange('wt',  f.weightRange_t?.inclusiveMinimum, f.weightRange_t?.inclusiveMaximum);
+
+  const body = f.vehicleProperties?.body || [];
+  document.querySelectorAll('.body-opt').forEach(o => o.classList.toggle('on', body.includes(o.dataset.body)));
+
+  renderLeg('from'); renderLeg('to'); updateSummary();
+}
+
+// GET filters on load  (mirrors loadFilters() / onMounted in FiltersView.vue)
+async function loadFilters(){
+  setStatus('Loading filters…', 'loading');
+  try{
+    const res = await fetch(FILTERS_API_URL);
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    applyLoadedFilters(data.filters || data);
+    setStatus('Loaded from backend', 'ok');
+  }catch(err){
+    console.warn('Could not load filters from backend:', err.message);
+    applyLoadedFilters(DEFAULT_FILTERS);
+    setStatus('Backend offline — showing defaults', 'warn');
+  }
+}
+
+// PUT filters on apply  (mirrors handleApply in FiltersView.vue)
+async function applyFilters(){
+  const payload = buildPayload();
+  console.log('PUT', FILTERS_API_URL, '\n', JSON.stringify(payload, null, 2));
+  const btn = document.getElementById('applyBtn');
+  btn.disabled = true;
+  try{
+    const res = await fetch(FILTERS_API_URL, {
+      method:'PUT',
+      headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    showToast('Filters applied');
+  }catch(err){
+    console.warn('Could not send filters to backend:', err.message);
+    showToast('Saved locally · backend offline');
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+// ---- apply / reset ----
+document.getElementById('applyBtn').addEventListener('click', applyFilters);
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  state.from=[{country:'DE',codes:[]}]; state.to=[{country:'IT',codes:[]}];
+  document.querySelectorAll('.range').forEach(b=>{ b.querySelector('.lo').value=b.dataset.min; b.querySelector('.hi').value=b.dataset.max; initRange(b); });
+  document.querySelectorAll('.body-opt').forEach(o=>o.classList.add('on'));
+  renderLeg('from'); renderLeg('to'); updateSummary();
+});
+
+function buildPayload(){
+  const body = [...document.querySelectorAll('.body-opt.on')].map(o=>o.dataset.body);
+  const leg = arr => ({objectType:'postalCodeAreasArray', postalCodeAreas: arr.map(r=>({country:r.country, postalCodes:r.codes.filter(Boolean)}))});
+  const ranges = {};
+  document.querySelectorAll('.range').forEach(b=>{
+    let a=+b.querySelector('.lo').value, c=+b.querySelector('.hi').value; if(a>c)[a,c]=[c,a];
+    ranges[b.dataset.range]={inclusiveMinimum:a, inclusiveMaximum:c};
+  });
+  return {
+    startLocation: leg(state.from), destinationLocation: leg(state.to),
+    lengthRange_m: ranges.len, weightRange_t: ranges.wt,
+    vehicleProperties:{ body },
+  };
+}
+
+renderLeg('from'); renderLeg('to'); updateSummary();
+loadFilters();
+</script>
+</body>
+</html>

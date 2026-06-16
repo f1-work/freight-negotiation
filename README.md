@@ -14,10 +14,11 @@ Gmail-ящик, каждое входящее письмо анализируе�
 > и тредов (UPSERT + запись событий в outbox, ADR-0006; row-lock `FOR UPDATE`,
 > ADR-0017) с тестами на реальном PostgreSQL (ADR-0009), шина доменных событий:
 > outbox-релэй (`FOR UPDATE SKIP LOCKED`) → Redis Stream → потребитель с DLQ
-> (ADR-0008), и первый контекст приложения — `timocom`: ACL-клиент биржи, маппер
-> wire-JSON → домен, тик синхронизации с дедупом и воркер-поллер. Остальные
-> контексты (email/negotiation/telegram/api) добавляются в следующих коммитах;
-> разделы README и `ARCHITECTURE.md` растут вместе с кодом.
+> (ADR-0008), контекст `timocom`: ACL-клиент биржи, маппер wire-JSON → домен, тик
+> синхронизации с дедупом и воркер-поллер, и контекст `api`: FastAPI-редактор
+> поискового фильтра TimoCom (`GET`/`PUT /api/filters/` + HTML-редактор). Остальные
+> контексты (email/negotiation/telegram) добавляются в следующих коммитах; разделы
+> README и `ARCHITECTURE.md` растут вместе с кодом.
 
 ## Стек
 
