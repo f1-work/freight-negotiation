@@ -1,9 +1,38 @@
-# Dev-инфраструктура: postgres + redis. Процессы приложения на этом этапе
-# запускаются на хосте (uv run ...). Полный стек в контейнерах (профиль app:
-# миграции, init-streams, воркеры, api) появится на финальном шаге переноса.
+# Два режима:
+#   docker compose up -d                  — только инфраструктура (postgres/redis);
+#                                           процессы приложения — на хосте (dev,
+#                                           scripts/reset_dev.sh).
+#   docker compose --profile app up -d    — полный стек: migrate → init-streams →
+#                                           воркеры + api под restart: unless-stopped.
 #
-# Порты публикуются только на localhost хоста. Внутри dev-стека адреса берутся
-# из .env (localhost).
+# Внутри compose-сети БД и Redis доступны по именам сервисов (postgres:5432,
+# redis:6379) — поэтому app-сервисы перекрывают DATABASE_URL/REDIS_URL из .env
+# (там localhost-адреса для хост-процессов dev-стека).
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql+asyncpg://app:app@postgres:5432/freight_negotiation
+  REDIS_URL: redis://redis:6379/0
+
+x-app: &app
+  image: freight-negotiation
+  build: .
+  env_file: .env
+  environment: *app-env
+  profiles: [app]
+  restart: unless-stopped
+  # Без лимитов json-file логи docker-демона растут бесконечно.
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+  depends_on:
+    # migrate гарантирует схему БД, init-streams — consumer-группы стрима
+    # ДО старта продюсеров (XGROUP CREATE '$' не видит прошлых событий).
+    migrate:
+      condition: service_completed_successfully
+    init-streams:
+      condition: service_completed_successfully
 
 services:
   postgres:
@@ -36,6 +65,60 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  # --- Одноразовые шаги инициализации (profile app) ---
+
+  migrate:
+    image: freight-negotiation
+    build: .
+    env_file: .env
+    environment: *app-env
+    command: alembic upgrade head
+    profiles: [app]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  init-streams:
+    image: freight-negotiation
+    build: .
+    env_file: .env
+    environment: *app-env
+    command: python -m scripts.init_streams
+    profiles: [app]
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # --- Процессы приложения (profile app) ---
+
+  bot:
+    <<: *app
+    command: python -m app.telegram.worker
+
+  email-worker:
+    <<: *app
+    command: python -m app.email.worker
+
+  negotiation-worker:
+    <<: *app
+    command: python -m app.negotiation.worker
+
+  timocom-worker:
+    <<: *app
+    command: python -m app.timocom.worker
+
+  api:
+    <<: *app
+    command: python -m app.api
+    environment:
+      <<: *app-env
+      # В контейнере слушаем все интерфейсы; наружу порт публикуется только
+      # на localhost хоста. Порт внутри контейнера пиним независимо от .env.
+      API_HOST: 0.0.0.0
+      API_PORT: "8000"
+    ports:
+      - "127.0.0.1:${API_HOST_PORT:-8000}:8000"
 
 volumes:
   postgres_data:

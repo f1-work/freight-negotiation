@@ -4,9 +4,6 @@
 в `docs/diagrams/context-map.md`; обоснования решений — в `docs/adr`. Этот
 файл — точка входа, а не дубль карты и не реестр решений.
 
-> Кода в `src/` пока нет — разделы ниже заполняются по мере его появления.
-> Здесь зафиксировано только уже решённое: стек и слои.
-
 ## Стек
 
 - Python 3.12, менеджер пакетов — uv.
@@ -148,10 +145,28 @@ ORM — это не домен: мапперы (`app/platform/persistence/mapper
   (домен о них не знает; чекпоинты resume-ladder, дедуп по `thread_id`/`message_id`).
   Внешний вызов вне транзакции, чекпоинт — сразу после; flood control — `RetryingBot`.
 
-## Разделы (заполняются по мере кода)
+## Рантайм и запуск
 
-- **Компоненты** — модули `app` / `domain` и их ответственность.
-- **Модель данных** — сущности и схема БД; источник истины — миграции alembic.
-- **Ограниченные контексты** — см. `docs/diagrams/context-map.md`.
-- **Ключевые решения** — см. `docs/adr` (каждое значимое решение — отдельный ADR).
-- **Рантайм и деплой** — процессы, окружения, выкат; см. `docs/workflow.md`.
+Пять процессов, один entrypoint на процесс; между контекстами — только шина
+(Redis Streams), общей памяти и прямых вызовов нет:
+
+| Процесс | Модуль | Роль |
+|---|---|---|
+| timocom | `app.timocom.worker` | поллер биржи: новые офферы → агрегаты + события |
+| email | `app.email.worker` | Gmail-шлюз: welcome, приём входящих, отправка |
+| negotiation | `app.negotiation.worker` | LLM-анализ входящих, применение вердиктов |
+| telegram | `app.telegram.worker` | зеркало + управление: топики, карточки, кнопки |
+| api | `app.api` | HTTP-редактор фильтра поиска TimoCom |
+
+Релэй и stream-consumer живут внутри каждого процесса-потребителя; `init_streams`
+создаёт consumer-группы ДО старта продюсеров — `XGROUP CREATE '$'` не видит
+прошлых событий (ADR-0008). Два режима запуска:
+
+- **dev (процессы на хосте):** `docker compose up -d` (postgres + redis), затем
+  `alembic upgrade head`, `python -m scripts.init_streams` и нужные `python -m
+  app.<...>`. Полный цикл одним скриптом (снос данных + рестарт процессов в фоне,
+  логи в `logs/`): `scripts/reset_dev.sh`; остановка — `scripts/stop_dev.sh`.
+- **полный стек в Docker:** `docker compose --profile app up -d` — один образ
+  (`Dockerfile`) на все процессы; `migrate` и `init-streams` — одноразовые шаги
+  (`depends_on: service_completed_successfully`), воркеры + api под
+  `restart: unless-stopped`.

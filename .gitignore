@@ -55,6 +55,9 @@ Thumbs.db
 # Локально для проекта
 postgres_data/
 *.log
+logs/
+# pid-файл хостовых dev-процессов (scripts/reset_dev.sh / stop_dev.sh)
+.dev-pids
 
 # gbrain (маркер источника знаниевого индекса)
 .gbrain-source
