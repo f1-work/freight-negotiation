@@ -6,7 +6,8 @@
 зеркалирование входящего — отдельный подписчик, Hold его не трогает). Второй рубеж
 Hold — send-time re-check в `NegotiationPipeline._persist` (пауза, взятая в окне
 LLM-вызова, гасит авто-ответ цикла; ADR-0013). Идемпотентность — по message_id
-(до LLM-вызова).
+(до LLM-вызова). Авто-Hold выхода: вердикт «нужен менеджер» (`HOLD_TRIGGER`) ставит
+оффер на паузу (ответ этого цикла уже подавлён send-policy; ADR-0014).
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.negotiation.pipeline import NegotiationPipeline
+from app.negotiation.policy import HOLD_TRIGGER
 from app.platform.config import Settings
 from app.platform.db.engine import session_scope
 from app.platform.persistence.offers import OfferContextRepository
@@ -58,9 +60,26 @@ class AnalyzeIncomingUseCase:
                 return
 
         # --- Фазы 2–3: общий core (LLM вне транзакции + persist) ---
-        await self._pipeline.analyze_and_persist(
+        applied_status = await self._pipeline.analyze_and_persist(
             thread, offer, event.message_id, trigger="incoming"
         )
+
+        # --- Фаза 4: авто-Hold ВХОДЯЩЕГО пути (ADR-0014) ---
+        # Статус «нужен менеджер» → пауза (ответ этого цикла уже подавлён send-policy).
+        # Только здесь (incoming-only): ручной ✉️ через ManualRunUseCase сюда не заходит,
+        # поэтому НЕ самопаузится (симметрия гейту `on_hold`).
+        if applied_status in HOLD_TRIGGER:
+            async with session_scope(self._session_factory) as session:
+                repo = OfferContextRepository(session)
+                held = await repo.get_by_id(thread.offer_id, for_update=True)
+                if held is not None:
+                    held.place_on_hold()  # no-op если уже на паузе → без лишнего события
+                    await repo.save(held)
+            self._log.info(
+                "negotiation.auto_hold",
+                thread_id=str(event.thread_id),
+                status=applied_status.value,
+            )
 
     def _should_analyze(self, thread: Thread, message_id: MessageId) -> bool:
         message = thread.get_message_by_id(message_id)

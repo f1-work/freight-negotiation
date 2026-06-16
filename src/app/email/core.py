@@ -9,7 +9,10 @@ OUTBOUND-сообщение треда, дальше оно едет общим 
                              `OutboundMessageRequested`;
   - `OutboundMessageSent`  → `set_external_thread_id` + `attach_external_ref`
                              (идемпотентно);
-  - `OutboundMessageFailed`→ структурный лог (тред не трогаем).
+  - `OutboundMessageFailed`→ структурный лог (тред не трогаем);
+  - `ManualAnalysisRequested` → переотправка welcome, если переписка не началась
+                             (нет INBOUND, OUTBOUND без external_ref): тот же
+                             `message_id` — конвейер исходящих идемпотентен.
 
 Доступ к БД ядра — через доменные операции/репозиторий; raw SQL по таблицам
 ядра не пишем.
@@ -70,6 +73,9 @@ class EmailCoreHandlers:
             "MessageAddedToThread": self.on_message_added,
             "OutboundMessageSent": self.on_outbound_sent,
             "OutboundMessageFailed": self.on_outbound_failed,
+            # Команда ✉️ (ADR-0013). Имя события — литералом: конверт
+            # самоописываемый, negotiation-контекст не импортируем.
+            "ManualAnalysisRequested": self.on_manual_requested,
         }
 
     async def on_message_added(self, payload: dict[str, Any]) -> None:
@@ -105,6 +111,50 @@ class EmailCoreHandlers:
             return
         await publish_email_event(
             self._redis, self._stream, EVT_OUTBOUND_REQUESTED, requested.to_payload()
+        )
+
+    async def on_manual_requested(self, payload: dict[str, Any]) -> None:
+        """✉️ как «переотправить welcome» — только пока переписка не началась.
+
+        Без отправленного welcome у треда нет `external_thread_id`, входящие
+        не матчатся — переписка мертва, и анализ (negotiation-роль того же
+        события) делает no-op. Гейт «нет INBOUND»: если переписка живёт,
+        ✉️ — команда анализа, а не переотправки. Переотправка идёт тем же
+        `message_id` — идемпотентность конвейера исходящих сохраняется.
+        """
+        thread_id = ThreadId.from_string(payload["thread_id"])
+        async with session_scope(self._session_factory) as session:
+            thread = await SqlAlchemyThreadRepository(session).get(thread_id)
+            if thread is None:
+                self._log.info("email.resend.thread_missing", thread_id=str(thread_id))
+                return
+            if thread.last_inbound() is not None:
+                return
+            unsent = next(
+                (
+                    m
+                    for m in thread.messages
+                    if m.direction == MessageDirection.OUTBOUND
+                    and m.external_ref is None
+                    and m.text
+                ),
+                None,
+            )
+            if unsent is None:
+                self._log.info("email.resend.nothing_unsent", thread_id=str(thread_id))
+                return
+
+            requested = await self._build_request(session, thread, unsent)
+
+        if requested is None:
+            return
+        await publish_email_event(
+            self._redis, self._stream, EVT_OUTBOUND_REQUESTED, requested.to_payload()
+        )
+        self._log.info(
+            "email.resend.requested",
+            thread_id=str(thread_id),
+            message_id=str(unsent.id.value),
         )
 
     async def _build_request(
