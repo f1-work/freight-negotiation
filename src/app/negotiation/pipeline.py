@@ -96,6 +96,13 @@ class NegotiationPipeline:
                 )
                 offer_on_hold = offer is not None and offer.on_hold
 
+            # Re-check свежести: пока шёл LLM-вызов, в тред мог приехать более
+            # свежий входящий (приём email — другой процесс). Гейт свежести в
+            # `AnalyzeIncomingUseCase` отработал ДО LLM в отдельной транзакции;
+            # здесь — тот же send-time re-check, что и для Hold (ADR-0013).
+            latest = thread.last_inbound()
+            is_latest_inbound = latest is not None and latest.id == message_id
+
             thread.add_analysis(analysis)
             decision = should_send_reply(
                 status=analysis.status,
@@ -103,6 +110,7 @@ class NegotiationPipeline:
                 confidence=analysis.confidence,
                 threshold=self._settings.negotiation_confidence_threshold,
                 offer_on_hold=offer_on_hold,
+                is_latest_inbound=is_latest_inbound,
             )
             if decision is SendDecision.SENT:
                 thread.add_message(

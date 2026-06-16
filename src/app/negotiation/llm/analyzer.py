@@ -104,6 +104,13 @@ def parse_analysis_response(
         requested = data.get("requested_info") or []
         facts = data.get("important_facts") or []
 
+        # `suggested_reply` уходит клиенту авто-ответом — не коэрсим через str():
+        # JSON-mode гарантирует только синтаксис, и не-строка (dict/list) после
+        # str() стала бы валидным «черновиком» и была бы отправлена. Не строка →
+        # пустой черновик (send-policy не отправит).
+        raw_reply = data.get("suggested_reply")
+        suggested_reply = raw_reply if isinstance(raw_reply, str) else ""
+
         return NegotiationAnalysis(
             id=NegotiationAnalysisId.generate(),
             message_id=message_id,
@@ -114,7 +121,7 @@ def parse_analysis_response(
             price=_parse_price(data.get("price")),
             requested_info=[str(x) for x in requested] if isinstance(requested, list) else [],
             important_facts=[str(x) for x in facts] if isinstance(facts, list) else [],
-            suggested_reply=str(data.get("suggested_reply") or ""),
+            suggested_reply=suggested_reply,
             confidence=confidence,
             created_at=created_at,
         )
