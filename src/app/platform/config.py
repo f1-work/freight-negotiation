@@ -74,6 +74,34 @@ class Settings(BaseSettings):
         description="Ключ Redis Stream, куда релэй публикует конверты событий.",
     )
 
+    # --- TimoCom-источник офферов (worker `timocom`): опрос биржи + ACL-маппинг ---
+    timocom_api_base_url: str = Field(
+        default="https://sandbox.timocom.com/freight-exchange/3",
+        description="База TimoCom Freight-Exchange API; песочница↔прод — сменой этого URL.",
+    )
+    timocom_username: str = Field(default="", description="Логин Basic-auth TimoCom API.")
+    timocom_password: str = Field(default="", description="Пароль Basic-auth TimoCom API.")
+    timocom_poll_interval: float = Field(
+        default=60.0,
+        description="Период (сек) опроса биржи в poll-loop воркера timocom.",
+    )
+    timocom_max_results: int = Field(
+        default=30,
+        description="maxResults одного запроса search (v1 без листания).",
+    )
+    timocom_relay_batch_size: int = Field(
+        default=10,
+        description="Размер батча outbox-релэя воркера timocom.",
+    )
+    timocom_contact_email_override: str | None = Field(
+        default=None,
+        description=(
+            "Если задан — контакт всех ингестнутых офферов перекрывается этим адресом "
+            "(тест-safety: иначе welcome ушёл бы на фейковые sandbox-адреса). Не задан → "
+            "реальный контактный email оффера."
+        ),
+    )
+
     @model_validator(mode="after")
     def _require_runtime_fields(self) -> Self:
         if not self.database_url:
@@ -81,6 +109,24 @@ class Settings(BaseSettings):
                 "DATABASE_URL должен быть задан (через переменную окружения или .env)."
             )
         return self
+
+    def require_timocom(self) -> None:
+        """Проверяет конфигурацию TimoCom-воркера на старте процесса.
+
+        Не глобальный валидатор: инфраструктурным тестам нужен только PostgreSQL,
+        и они не должны падать из-за отсутствия Redis/учётных данных биржи.
+        """
+        missing = [
+            name
+            for name, value in (
+                ("REDIS_URL", self.redis_url),
+                ("TIMOCOM_USERNAME", self.timocom_username),
+                ("TIMOCOM_PASSWORD", self.timocom_password),
+            )
+            if not value
+        ]
+        if missing:
+            raise ValueError("Для запуска TimoCom-воркера задайте: " + ", ".join(missing))
 
 
 @lru_cache(maxsize=1)

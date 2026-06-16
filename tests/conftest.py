@@ -32,10 +32,12 @@ from app.platform.config import Settings, get_settings
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-# Все таблицы ядра — чистятся между тестами. Список ведётся вручную:
-# добавил таблицу в миграцию — добавь сюда (ADR-0009). CASCADE снимает
-# вопрос порядка по внешним ключам.
-_CORE_TABLES = "outbox, negotiation_analyses, messages, threads, offer_contexts"
+# Все таблицы — чистятся между тестами. Список ведётся вручную: добавил таблицу
+# в миграцию — добавь сюда (ADR-0009). CASCADE снимает вопрос порядка по внешним
+# ключам.
+_CORE_TABLES = (
+    "timocom_search_filters, outbox, negotiation_analyses, messages, threads, offer_contexts"
+)
 
 
 @pytest.fixture(scope="session")
