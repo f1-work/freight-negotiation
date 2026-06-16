@@ -1,0 +1,8 @@
+{
+  "name": "attribution_de",
+  "from_email": "max@example.com",
+  "raw_body": "Ja, wir können die Ladung nehmen.\n\nAm 6. Juni 2026 um 14:39 schrieb ops <ops@timocom.com>:\n> Guten Tag, hier ist das Frachtangebot.\n> Mit freundlichen Grüßen, TimoCom",
+  "prior_texts": ["Guten Tag, hier ist das Frachtangebot. Mit freundlichen Grüßen, TimoCom"],
+  "must_keep": ["wir können die Ladung nehmen"],
+  "must_not_appear": ["Frachtangebot", "schrieb"]
+}

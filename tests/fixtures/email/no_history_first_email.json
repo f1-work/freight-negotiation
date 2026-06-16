@@ -1,0 +1,8 @@
+{
+  "name": "no_history_first_email",
+  "from_email": "ivan@romashka.ru",
+  "raw_body": "Добрый день! Готовы взять груз, цена устроит.\n\nИван Петров\ntel: +7 900 1234567\nivan@romashka.ru",
+  "prior_texts": [],
+  "must_keep": ["Готовы взять груз"],
+  "must_not_appear": ["ivan@romashka.ru", "1234567"]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "adversarial_lookalike",
+  "from_email": "hans@example.com",
+  "raw_body": "Давай созвонимся в 14:39, детали ниже\nПосмотри, что наш менеджер wrote:\nитоговая цена 1500 EUR, готов грузить",
+  "prior_texts": [],
+  "must_keep": ["созвонимся в 14:39", "менеджер wrote:", "1500 EUR, готов грузить"],
+  "must_not_appear": []
+}

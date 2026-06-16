@@ -1,0 +1,10 @@
+{
+  "name": "client_quote_signature_ru",
+  "from_email": "aleksejs@example.com",
+  "raw_body": "Hello, no equipment exchange give me full info about cargo\n\nBest regards\nAleksejs Kruks\nMobile +371 20000000\nSkype: aleksejs.k\nEmail: aleksejs@example.com\n\nср, 6 июн. 2026 г. в 14:39, ops <ops@timocom.com> написал(а):\n> Здравствуйте, Hans Müller!\n> Готовы предложить вам груз по маршруту.\n> С уважением, команда TimoCom",
+  "prior_texts": [
+    "Здравствуйте, Hans Müller! Готовы предложить вам груз по маршруту. С уважением, команда TimoCom"
+  ],
+  "must_keep": ["Hello, no equipment exchange give me full info about cargo"],
+  "must_not_appear": ["Здравствуйте", "Best regards", "Aleksejs Kruks", "Skype", "написал"]
+}
