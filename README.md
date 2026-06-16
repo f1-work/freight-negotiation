@@ -8,10 +8,11 @@ Gmail-ящик, каждое входящее письмо анализируе�
 
 > Проект переносится поэтапно. Перенесено: каркас (зависимости, dev-инфраструктура
 > PostgreSQL + Redis), доменный слой `src/domain` (агрегаты `OfferContext`/`Thread`,
-> value objects, события, сервисы) и платформа `src/app/platform` (config,
-> логирование, async-движок БД + `session_scope`). Персистентность, шина событий и
-> контексты приложения (timocom/email/negotiation/telegram/api) добавляются в
-> следующих коммитах; разделы README и `ARCHITECTURE.md` растут вместе с кодом.
+> value objects, события, сервисы), платформа `src/app/platform` (config, логирование,
+> async-движок БД + `session_scope`) и ORM-схема: модели пяти таблиц + начальная
+> миграция `0001_initial`. Репозитории и мапперы, шина событий и контексты приложения
+> (timocom/email/negotiation/telegram/api) добавляются в следующих коммитах; разделы
+> README и `ARCHITECTURE.md` растут вместе с кодом.
 
 ## Стек
 
