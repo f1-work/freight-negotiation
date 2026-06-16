@@ -13,7 +13,7 @@ TimoCom (`startLocation`, `lengthRange_m`, `inclusiveMinimum`,
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Any, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -29,8 +29,15 @@ class BodyEnum(StrEnum):
 class PostalCodeArea(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    country: str
-    postalCodes: list[str] = Field(default_factory=list)
+    # ISO-2 код страны: корректная форма и одновременно защита на границе —
+    # значение подставляется редактором в `src`/`alt` флага, поэтому payload
+    # с кавычками/тегами не должен попасть в хранилище (stored XSS).
+    country: Annotated[str, Field(pattern=r"^[A-Z]{2}$")]
+    # Алфавитно-цифровые токены — как санитайзер ввода в самом редакторе; та же
+    # защита для значения чипа при рендере сохранённого фильтра.
+    postalCodes: list[Annotated[str, Field(pattern=r"^[0-9A-Za-z]*$")]] = Field(
+        default_factory=list
+    )
 
 
 class Location(BaseModel):

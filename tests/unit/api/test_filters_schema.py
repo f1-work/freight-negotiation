@@ -55,3 +55,19 @@ def test_missing_required_section_rejected() -> None:
     del body["vehicleProperties"]
     with pytest.raises(ValidationError):
         TimocomSearchFilter.model_validate(body)
+
+
+def test_non_iso_country_rejected() -> None:
+    # Защита границы от stored XSS: payload в `country` не должен дойти до
+    # редактора, который подставляет его в HTML (`src`/`alt` флага).
+    body = _valid()
+    body["startLocation"]["postalCodeAreas"][0]["country"] = '"><img src=x onerror=alert(1)>'
+    with pytest.raises(ValidationError):
+        TimocomSearchFilter.model_validate(body)
+
+
+def test_non_alphanumeric_postal_code_rejected() -> None:
+    body = _valid()
+    body["startLocation"]["postalCodeAreas"][0]["postalCodes"] = ['"><svg onload=alert(1)>']
+    with pytest.raises(ValidationError):
+        TimocomSearchFilter.model_validate(body)
