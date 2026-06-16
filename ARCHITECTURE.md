@@ -12,6 +12,8 @@
 - Python 3.12, менеджер пакетов — uv.
 - API: FastAPI + uvicorn.
 - БД: PostgreSQL через asyncpg + SQLAlchemy (async); миграции — alembic.
+- Шина событий: Redis Streams (transactional outbox + consumer-группы).
+- Внешние интеграции: TimoCom API, Gmail API, OpenAI, Telegram (aiogram).
 - Конфиг и валидация: pydantic + pydantic-settings.
 - Логирование: structlog.
 

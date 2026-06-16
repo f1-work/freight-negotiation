@@ -1,34 +1,40 @@
-# project-name
+# freight-negotiation
 
-> TODO: замените имя и это описание на свои (и поля `name` / `description` в
-> `pyproject.toml`). Это шаблон проекта — стек, правила и флоу уже настроены,
-> осталось наполнить кодом.
+Автоматизация переговоров по грузовым офферам [TimoCom](https://www.timocom.com):
+поллер забирает офферы с биржи, переписка с заказчиком идёт через общий
+Gmail-ящик, каждое входящее письмо анализирует LLM (OpenAI), а вся переписка и
+управление зеркалятся в Telegram-форум (топик на оффер, кнопки управления на
+карточке).
 
-Шаблон для старта нового проекта на Python: FastAPI + Postgres + uv, с готовым
-слоем правил (конституция, code-style, ADR) и фиксированным флоу разработки.
-
-## Быстрый старт
-
-```bash
-uv sync        # поставить зависимости и создать .venv
-```
-
-Нужны Python 3.12+ и [uv](https://docs.astral.sh/uv/).
+> Проект переносится поэтапно. На текущем шаге — каркас: зависимости,
+> инструментарий и dev-инфраструктура (PostgreSQL + Redis). Доменный слой и
+> контексты приложения добавляются в следующих коммитах; разделы README и
+> `ARCHITECTURE.md` растут вместе с кодом.
 
 ## Стек
 
 Python 3.12 · uv · FastAPI + uvicorn · PostgreSQL (asyncpg + SQLAlchemy async,
-миграции alembic) · pydantic · structlog. Подробнее — `ARCHITECTURE.md`.
+миграции alembic) · Redis (Streams) · pydantic · structlog · OpenAI · aiogram ·
+Gmail API. Подробнее — `ARCHITECTURE.md`.
 
-## Структура
+## Быстрый старт (dev)
 
+Требуются [uv](https://docs.astral.sh/uv/) и Docker.
+
+```bash
+uv sync                    # зависимости + .venv (по uv.lock)
+cp .env.example .env       # dev-дефолтов достаточно для postgres + redis
+docker compose up -d       # postgres + redis
 ```
-src/app/        прикладной слой и ввод-вывод (API, адаптеры)
-src/domain/     доменный слой (DDD): агрегаты, value objects, события
-tests/          тесты
-scripts/        служебные скрипты (seed и пр.)
-docs/           знаниевый слой: ADR, глоссарий, карта контекстов, workflow
-how-to/         операционные команды проекта
-.rules/         обязательные правила оформления кода
-CLAUDE.md       конституция: правила для AI-агента и флоу (PERMANENT-регион)
+
+## Тесты и качество
+
+```bash
+uv run pytest -q
+uv run ruff check src tests scripts
+uv run ruff format --check src tests scripts
+uv run mypy src
 ```
+
+То же гоняет CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) на каждый
+push/PR.
