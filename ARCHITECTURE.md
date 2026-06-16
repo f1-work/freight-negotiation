@@ -60,8 +60,11 @@ application-слой забирает события через `pull_events` и
   (`OfferContextRepository`, `SqlAlchemyThreadRepository`). Репозиторий делает
   UPSERT агрегата и той же транзакцией пишет его события (`pull_events`) в
   `outbox` (ADR-0006); write-пути берут row-lock `FOR UPDATE` (ADR-0017).
-- `events` — сериализация доменных событий в строки outbox (write-сторона,
-  ADR-0006); пара `(event_type, payload)` — стабильный wire-контракт.
+- `events` — шина доменных событий поверх outbox. Сериализация в пару
+  `(event_type, payload)` — стабильный wire-контракт (ADR-0006); `OutboxRelay`
+  читает неотправленные строки `FOR UPDATE SKIP LOCKED` и публикует конверты в
+  Redis Stream `domain_events`, `StreamConsumer` потребляет их через
+  consumer-группы с ack-after-success и DLQ для poison-сообщений (ADR-0008).
 
 ## Модель данных
 

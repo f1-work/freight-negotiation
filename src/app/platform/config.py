@@ -60,6 +60,20 @@ class Settings(BaseSettings):
         ),
     )
 
+    # Redis Streams — транспорт доменных событий (outbox-релэй → стрим → потребители).
+    redis_url: str = Field(
+        default="",
+        description="DSN Redis для транспорта доменных событий (Streams).",
+    )
+    test_redis_url: str | None = Field(
+        default=None,
+        description="DSN отдельного Redis для тестов транспорта; в рантайме не используется.",
+    )
+    event_stream: str = Field(
+        default="domain_events",
+        description="Ключ Redis Stream, куда релэй публикует конверты событий.",
+    )
+
     @model_validator(mode="after")
     def _require_runtime_fields(self) -> Self:
         if not self.database_url:
