@@ -10,6 +10,7 @@ metadata (alembic autogenerate и create-from-metadata в тестах). Мод�
 from app.email import raw_store  # noqa: F401
 from app.platform.db.base import Base
 from app.platform.persistence import models  # noqa: F401
+from app.telegram import links  # noqa: F401
 from app.timocom import filters  # noqa: F401
 
 metadata = Base.metadata

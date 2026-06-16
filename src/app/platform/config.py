@@ -202,6 +202,37 @@ class Settings(BaseSettings):
         ),
     )
 
+    # --- Telegram-зеркало (worker `telegram`): три send-only бота + форум ---
+    telegram_system_bot_token: str = Field(
+        default="", description="Токен бота `system` (админ: топики, карточка, System-лог)."
+    )
+    telegram_manager_bot_token: str = Field(
+        default="", description="Токен бота `manager` (зеркало наших OUTBOUND-сообщений)."
+    )
+    telegram_customer_bot_token: str = Field(
+        default="", description="Токен бота `customer` (зеркало входящих сообщений клиента)."
+    )
+    telegram_chat_id: int = Field(
+        default=0,
+        description="chat_id супергруппы-форума, где зеркало материализует топики.",
+    )
+    telegram_system_topic_id: int = Field(
+        default=0,
+        description="message_thread_id System-топика для сводок анализа/событий; 0 → вывод выкл.",
+    )
+    telegram_consumer_group: str = Field(
+        default="telegram",
+        description="Группа роли telegram-зеркала над стримом domain_events.",
+    )
+    telegram_consumer_name: str = Field(
+        default="telegram-worker",
+        description="Имя единственного consumer'а в группе telegram.",
+    )
+    telegram_relay_batch_size: int = Field(
+        default=10,
+        description="Размер батча outbox-релэя в telegram-воркере.",
+    )
+
     @model_validator(mode="after")
     def _require_runtime_fields(self) -> Self:
         if not self.database_url:
@@ -265,6 +296,26 @@ class Settings(BaseSettings):
         ]
         if missing:
             raise ValueError("Для запуска negotiation-воркера задайте: " + ", ".join(missing))
+
+    def require_telegram(self) -> None:
+        """Проверяет конфигурацию telegram-зеркала на старте бот-процесса.
+
+        Не глобальный валидатор: инфраструктурным тестам Telegram не нужен (боты
+        подменяются фейком). `telegram_chat_id == 0` трактуется как «не задан».
+        """
+        missing = [
+            name
+            for name, value in (
+                ("REDIS_URL", self.redis_url),
+                ("TELEGRAM_SYSTEM_BOT_TOKEN", self.telegram_system_bot_token),
+                ("TELEGRAM_MANAGER_BOT_TOKEN", self.telegram_manager_bot_token),
+                ("TELEGRAM_CUSTOMER_BOT_TOKEN", self.telegram_customer_bot_token),
+                ("TELEGRAM_CHAT_ID", self.telegram_chat_id),
+            )
+            if not value
+        ]
+        if missing:
+            raise ValueError("Для запуска telegram-воркера задайте: " + ", ".join(missing))
 
 
 @lru_cache(maxsize=1)

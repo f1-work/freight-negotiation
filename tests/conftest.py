@@ -38,6 +38,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 # в миграцию — добавь сюда (ADR-0009). CASCADE снимает вопрос порядка по внешним
 # ключам.
 _CORE_TABLES = (
+    "telegram_message_links, telegram_links, "
     "gmail_inbound_raw, timocom_search_filters, outbox, "
     "negotiation_analyses, messages, threads, offer_contexts"
 )

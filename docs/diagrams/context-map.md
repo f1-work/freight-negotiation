@@ -20,9 +20,14 @@ ADR-0011): домен про Gmail не знает. Приём: входящие
 событиями `OutboundMessage*` (прямой `XADD`, не доменный outbox). Перенесён
 контекст `negotiation` — LLM-анализ входящего: на `MessageAddedToThread`
 (INBOUND) зовёт OpenAI (порт `NegotiationAnalyzer`), пишет `NegotiationAnalysis`
-и по send-policy — авто-ответ (OUTBOUND-сообщение); гейт `on_hold` и send-time
-re-check паузы (ADR-0013). Применение вердикта к офферу и ручной запуск ✉️ —
-следующими шагами. Контекст `telegram` добавляется по шагам переноса.
+и по send-policy — авто-ответ; гейт `on_hold`, send-time re-check, авто-Hold
+(ADR-0013/0014); применяет вердикт к офферу (`NegotiationAnalysisAdded`) и слушает
+ручной ✉️ (`ManualAnalysisRequested`). Перенесено зеркало контекста `telegram`
+(ACL, ADR-0012, send-only): подписывается на доменные события и отражает их в
+форумную супергруппу — топик+карточка на тред (`ThreadCreated`), лента переписки
+(`MessageAddedToThread`), сводки анализа и отказы отправки в System-топик; связи
+«тред↔топик↔карточка» и «сообщение↔зеркало» — в `telegram_links` /
+`telegram_message_links`. Управление (кнопки, приём команд) — следующим шагом.
 
 ## Диаграмма
 ```mermaid
@@ -33,6 +38,7 @@ graph LR
     timocom["timocom (ACL-источник офферов)"]
     email["email (Gmail-шлюз, ACL)"]
     negotiation["negotiation (LLM-анализ)"]
+    telegram["telegram (зеркало, ACL)"]
     core["freight-negotiation (доменное ядро)"]
     bus(["шина domain_events"])
 
@@ -44,6 +50,8 @@ graph LR
     bus -- "подписка email_core / email_outbound" --> email
     bus -- "подписка negotiation / negotiation_manual" --> negotiation
     negotiation -- "ACL: LLM → анализ + авто-ответ; вердикт+авто-Hold → оффер" --> core
+    bus -- "подписка telegram" --> telegram
+    telegram -- "ACL: события → форум (read-only домен)" --> core
 ```
 
 ## Контракты событий
@@ -56,18 +64,21 @@ Redis Stream `domain_events`, потребители читают их consumer-
 Подписчики-контексты: `email` (роль `email_core`) — welcome на `ThreadCreated`,
 ответ-цепочка на `MessageAddedToThread`; `negotiation` — LLM-анализ на
 `MessageAddedToThread` (+ авто-Hold выхода) и применение вердикта к офферу на
-`NegotiationAnalysisAdded`. Подписчик `telegram` приедет на следующих шагах; его
-клетки в колонке «Подписчик(и)» заполнятся тогда.
+`NegotiationAnalysisAdded`; `telegram` (зеркало) — топик+карточка на
+`ThreadCreated`, лента на `MessageAddedToThread`, System-сводка на
+`NegotiationAnalysisAdded`. На события смены состояния оффера
+(`Offer*Changed`) telegram подпишется со стороны управления (правка карточки) —
+пока их клетки пусты.
 
 Поле `occurred_at` (ISO-8601, UTC) присутствует в каждом payload и в таблице ниже не
 перечисляется — оно общее.
 
 | Событие | Версия | Издатель | Подписчик(и) | Полезная нагрузка (поверх `occurred_at`) |
 |---------|--------|----------|--------------|------------------------------------------|
-| `ThreadCreated`            | v1 | `timocom` | `email` (`email_core`) | `thread_id`, `offer_id` |
+| `ThreadCreated`            | v1 | `timocom` | `email` (`email_core`), `telegram` | `thread_id`, `offer_id` |
 | `ThreadExternalIdSet`      | v1 | `freight-negotiation` | — | `thread_id`, `external_thread_id` |
-| `MessageAddedToThread`     | v1 | `email` | `email` (`email_core`), `negotiation` | `thread_id`, `message_id` |
-| `NegotiationAnalysisAdded` | v1 | `freight-negotiation` | `negotiation` (`OfferVerdictApplier`) | `thread_id`, `analysis_id`, `status` (`AnalysisVerdict`) |
+| `MessageAddedToThread`     | v1 | `email` | `email` (`email_core`), `negotiation`, `telegram` | `thread_id`, `message_id` |
+| `NegotiationAnalysisAdded` | v1 | `freight-negotiation` | `negotiation` (`OfferVerdictApplier`), `telegram` (System-сводка) | `thread_id`, `analysis_id`, `status` (`AnalysisVerdict`) |
 | `OfferContextCreated`      | v1 | `timocom` | — | `offer_id` |
 | `OfferLifecycleChanged`    | v1 | `freight-negotiation` | — | `offer_id`, `old_lifecycle`, `new_lifecycle` (`OfferLifecycle`) |
 | `OfferLastVerdictChanged`  | v1 | `freight-negotiation` | — | `offer_id`, `old_verdict?`, `new_verdict` (`AnalysisVerdict`) |
@@ -86,7 +97,7 @@ outbox/сериализатор НЕ попадают, иначе домен и 
 |---------|-----------------|------------------|------------------------------------------|
 | `OutboundMessageRequested` | `email` (`email_core`) | `email` (`email_outbound`) | `thread_id`, `message_id`, `to_email`, `subject`, `body`, `in_reply_to?`, `references?`, `external_thread_id?` |
 | `OutboundMessageSent`      | `email` (`email_outbound`) | `email` (`email_core`) | `thread_id`, `message_id`, `external_thread_id`, `external_message_id`, `sent_at` |
-| `OutboundMessageFailed`    | `email` (`email_outbound`) | `email` (`email_core`) | `thread_id`, `message_id`, `reason` |
+| `OutboundMessageFailed`    | `email` (`email_outbound`) | `email` (`email_core`), `telegram` (System-лог) | `thread_id`, `message_id`, `reason` |
 
 ### Интеграционное событие ручного запуска (вне доменного outbox)
 
