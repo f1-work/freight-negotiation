@@ -1,0 +1,23 @@
+# Секреты не запекаются в образ — конфиг приходит через env_file в рантайме.
+.env
+.env.*
+
+.git/
+.github/
+.githooks/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+
+tests/
+docs/
+how-to/
+.rules/
+logs/
+*.log
+.dev-pids
+.DS_Store
+postgres_data/

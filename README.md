@@ -3,39 +3,62 @@
 Автоматизация переговоров по грузовым офферам [TimoCom](https://www.timocom.com):
 поллер забирает офферы с биржи, переписка с заказчиком идёт через общий
 Gmail-ящик, каждое входящее письмо анализирует LLM (OpenAI), а вся переписка и
-управление зеркалятся в Telegram-форум (топик на оффер, кнопки управления на
+управление зеркалятся в Telegram-форум (топик на оффер, кнопки ⏸/▶/✉️ на
 карточке).
 
-> Проект переносится поэтапно. Перенесено: каркас (зависимости, dev-инфраструктура
-> PostgreSQL + Redis), доменный слой `src/domain` (агрегаты `OfferContext`/`Thread`,
-> value objects, события, сервисы), платформа `src/app/platform` (config, логирование,
-> async-движок БД + `session_scope`), ORM-схема (модели пяти таблиц + миграция
-> `0001_initial`) и слой персистентности: мапперы домен ↔ строки, репозитории офферов
-> и тредов (UPSERT + запись событий в outbox, ADR-0006; row-lock `FOR UPDATE`,
-> ADR-0017) с тестами на реальном PostgreSQL (ADR-0009), шина доменных событий:
-> outbox-релэй (`FOR UPDATE SKIP LOCKED`) → Redis Stream → потребитель с DLQ
-> (ADR-0008), контекст `timocom`: ACL-клиент биржи, маппер wire-JSON → домен, тик
-> синхронизации с дедупом и воркер-поллер, контекст `api`: FastAPI-редактор
-> поискового фильтра TimoCom (`GET`/`PUT /api/filters/` + HTML-редактор), и
-> контекст `email`: Gmail-шлюз (ACL, ADR-0011) — приём (History API, двухстадийная
-> очистка тела, `gmail_inbound_raw` для replay, доменная обработка входящих) и
-> отправка (welcome на `ThreadCreated`, ответы цепочкой; роли-consumer'ы
-> `email_core`/`email_outbound`, интеграционные события `OutboundMessage*`,
-> `scripts/init_streams.py` для consumer-групп), и контекст `negotiation`:
-> LLM-анализ входящего (OpenAI через порт `NegotiationAnalyzer`) → запись
-> `NegotiationAnalysis` и авто-ответ по send-policy, с паузой менеджера (гейт
-> `on_hold` + send-time re-check, ADR-0013); авто-Hold и применение вердикта к
-> офферу (`OfferVerdictApplier`, ADR-0014/0018); ручной запуск ✉️
-> (`ManualAnalysisRequested`, переотправка welcome в `email_core` и анализ вопреки
-> паузе в `negotiation_manual`), и контекст `telegram` (ACL, ADR-0012/0015) —
-> зеркало + управление: зеркало (send-only) даёт топик + карточку на тред, ленту
-> переписки нужными ботами, сводки анализа и отказы отправки в System-топик; связи
-> в `telegram_links` / `telegram_message_links` (миграция `0004`). Управление
-> (ADR-0015, polling `system`-бота): ряд кнопок карточки `[✅][❌][⏸/▶][✉️]` —
-> терминальные вердикты и Hold через агрегат, ✉️ публикует `ManualAnalysisRequested`;
-> гигиена топиков и «число → `our_price`»; на `Offer*Changed` правит
-> заголовок/карточку/кнопки + System-лог, закрытие топика — на кнопке ❌. На этом
-> перенос почти завершён; разделы README и `ARCHITECTURE.md` растут вместе с кодом.
+## Архитектура
+
+DDD: чистый домен (`src/domain`) + приложение (`src/app`). Агрегаты пишут
+доменные события в таблицу `outbox` той же транзакцией (ADR-0006); релэй в
+каждом процессе публикует их в Redis Stream `domain_events` (ADR-0008), откуда
+их читают независимые consumer-группы. At-least-once, корректность держит
+идемпотентность handler'ов; перманентно падающие сообщения паркуются в
+`domain_events:dlq`.
+
+```
+                 ┌──────────────────┐
+ TimoCom API ───▶│ timocom worker   │─┐
+                 └──────────────────┘ │ агрегаты + события (одна транзакция)
+                 ┌──────────────────┐ ▼
+ Gmail API  ◀───▶│ email worker     │─▶ PostgreSQL ──▶ outbox-релэй ──▶ Redis Stream
+                 └──────────────────┘                                   domain_events
+                 ┌──────────────────┐                                        │
+ OpenAI     ◀───▶│ negotiation      │◀── группы: negotiation, ──────────────┤
+                 │ worker           │    negotiation_manual                  │
+                 └──────────────────┘                                        │
+                 ┌──────────────────┐                                        │
+ Telegram   ◀───▶│ telegram worker  │◀── группа: telegram ──────────────────┤
+                 │ (зеркало + упр.)  │                                        │
+                 └──────────────────┘    группы: email_core, ────────────────┘
+                 ┌──────────────────┐    email_outbound (читает email worker)
+ Браузер    ───▶│ api (uvicorn)    │── редактор фильтров TimoCom
+                 └──────────────────┘
+```
+
+Пять процессов, один entrypoint на процесс — общаются только через шину
+(общей БД и прямых вызовов между контекстами нет):
+
+| Процесс | Модуль | Роль |
+|---|---|---|
+| timocom | `app.timocom.worker` | поллер биржи: новые офферы → агрегаты + события |
+| email | `app.email.worker` | Gmail-шлюз: welcome, входящие, отправка |
+| negotiation | `app.negotiation.worker` | LLM-анализ входящих, применение вердиктов |
+| telegram | `app.telegram.worker` | зеркало + управление: топики, карточки, кнопки |
+| api | `app.api` | HTTP-редактор фильтра поиска TimoCom |
+
+## Структура репозитория
+
+- [src/domain/](src/domain/) — чистый домен: агрегаты `OfferContext` и `Thread`,
+  события, value objects; зависимостей от инфраструктуры нет.
+- [src/app/platform/](src/app/platform/) — конфиг, БД, outbox-релэй,
+  stream-consumer, логирование.
+- [src/app/](src/app/) — контексты `timocom` / `email` / `negotiation` /
+  `telegram` / `api`.
+- [docs/adr/INDEX.md](docs/adr/INDEX.md) — архитектурные решения;
+  [docs/glossary.md](docs/glossary.md) — термины;
+  [docs/diagrams/context-map.md](docs/diagrams/context-map.md) — карта контекстов.
+- [scripts/](scripts/) — `init_streams` (consumer-группы) и dev-скрипты
+  (`reset_dev.sh` / `stop_dev.sh` / `clean_dev.py`).
 
 ## Стек
 
@@ -48,10 +71,26 @@ Gmail API. Подробнее — `ARCHITECTURE.md`.
 Требуются [uv](https://docs.astral.sh/uv/) и Docker.
 
 ```bash
-uv sync                    # зависимости + .venv (по uv.lock)
-cp .env.example .env       # dev-дефолтов достаточно для postgres + redis
-docker compose up -d       # postgres + redis
+uv sync                              # зависимости + .venv (по uv.lock)
+cp .env.example .env                 # заполнить креды: TimoCom, Gmail, Telegram, OpenAI
+docker compose up -d                 # только postgres + redis
+uv run alembic upgrade head
+uv run python -m scripts.init_streams
+uv run python -m app.telegram.worker # и остальные процессы — по необходимости
 ```
+
+Полный цикл одним скриптом (снос данных + рестарт всех процессов на хосте, логи
+в `logs/`): `scripts/reset_dev.sh`; остановка — `scripts/stop_dev.sh`.
+
+## Полный стек в Docker
+
+```bash
+docker compose --profile app up -d
+```
+
+Поднимает миграции и init-streams (одноразовые), затем четыре воркера и api под
+`restart: unless-stopped`. Конфиг берётся из `.env`; `DATABASE_URL` и `REDIS_URL`
+внутри сети compose перекрываются автоматически.
 
 ## Тесты и качество
 
