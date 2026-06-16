@@ -1,12 +1,14 @@
-"""Entrypoint email-воркера (приём): `python -m app.email.worker`.
+"""Entrypoint email-воркера: `python -m app.email.worker`.
 
 Один процесс, одна `asyncio.TaskGroup`:
   - relay-loop (outbox → Redis Stream; безопасен параллельно другим релэям —
     `FOR UPDATE SKIP LOCKED`, ADR-0008);
+  - consumer группы `email_core` (welcome-триггер + применение результата);
+  - consumer группы `email_outbound` (Gmail-отправка);
   - inbound-loop (Gmail History API → `MessageProcessingService`).
 
-На старте: `configure_logging` → `require_email`. Отправка писем (welcome, ответы)
-и её consumer-группы добавляются отдельным процессом-ролью.
+На старте: `configure_logging` → `require_email` → `ensure_group` (идемпотентно)
+→ TaskGroup.
 
 Конфиг — через `.env` (см. `Settings.require_email`): GMAIL_OAUTH_CLIENT_ID/SECRET/
 REFRESH_TOKEN, GMAIL_SENDER_EMAIL, REDIS_URL, DATABASE_URL.
@@ -25,12 +27,16 @@ import asyncio
 import structlog
 from redis.asyncio import Redis
 
+from app.email.core import EmailCoreHandlers
 from app.email.gmail.client import GmailClient
 from app.email.gmail.mapper import GmailMapper
 from app.email.gmail.reader import GmailReader, StaleHistoryError
+from app.email.gmail.sender import GmailSender
 from app.email.inbound import InboundProcessor
+from app.email.outbound import OutboundHandler
 from app.platform.config import Settings, get_settings
 from app.platform.db.engine import create_engine, create_session_factory
+from app.platform.events.consumer import StreamConsumer
 from app.platform.events.envelope import EventStreamPublisher
 from app.platform.events.relay import OutboxRelay
 from app.platform.logging import configure_logging
@@ -99,20 +105,48 @@ async def main() -> None:
     session_factory = create_session_factory(engine)
 
     gmail = GmailClient.from_settings(settings)
+    sender = GmailSender(gmail, sender_email=settings.gmail_sender_email)
     reader = GmailReader(gmail)
     mapper = GmailMapper()
 
     publisher = EventStreamPublisher(redis, settings.event_stream)
     relay = OutboxRelay(session_factory, publisher, batch_size=settings.email_relay_batch_size)
 
+    core = EmailCoreHandlers(session_factory, redis, settings)
+    outbound = OutboundHandler(redis, sender, settings)
+    core_consumer = StreamConsumer(
+        redis,
+        stream=settings.event_stream,
+        group=settings.email_consumer_group_core,
+        consumer_name=settings.email_consumer_name,
+        handlers=core.registry(),
+        batch_size=settings.email_relay_batch_size,
+    )
+    outbound_consumer = StreamConsumer(
+        redis,
+        stream=settings.event_stream,
+        group=settings.email_consumer_group_outbound,
+        consumer_name=settings.email_consumer_name,
+        handlers=outbound.registry(),
+        batch_size=settings.email_relay_batch_size,
+    )
+    await core_consumer.ensure_group()
+    await outbound_consumer.ensure_group()
+
     inbound = InboundProcessor(
         session_factory, reader, mapper, our_email=settings.gmail_sender_email
     )
 
-    log.info("email.worker.start", stream=settings.event_stream)
+    log.info(
+        "email.worker.start",
+        stream=settings.event_stream,
+        groups=[settings.email_consumer_group_core, settings.email_consumer_group_outbound],
+    )
     try:
         await run_until_shutdown(
             relay.run_forever(),
+            core_consumer.run_forever(),
+            outbound_consumer.run_forever(),
             _inbound_loop(inbound, reader, redis, settings),
         )
     finally:

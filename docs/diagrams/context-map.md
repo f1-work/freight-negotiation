@@ -11,11 +11,14 @@
 (`OfferContextCreated`, `ThreadCreated`) уходят в шину (ADR-0008). Поисковый
 фильтр биржи редактирует `api` — HTTP-интерфейс конфигурации того же контекста
 (не отдельный контекст с общей БД): пишет синглтон `timocom_search_filters`,
-который читает поллер. Перенесён приём контекста `email` — Gmail-шлюз
-(ACL-адаптер, ADR-0011): домен про Gmail не знает; входящие письма он приводит к
+который читает поллер. Перенесён контекст `email` — Gmail-шлюз (ACL-адаптер,
+ADR-0011): домен про Gmail не знает. Приём: входящие письма он приводит к
 `IncomingMessage` и отдаёт домену (`MessageProcessingService`), публикуя
-`MessageAddedToThread`. Отправка email и контексты `negotiation` / `telegram`
-добавляются по шагам переноса.
+`MessageAddedToThread`. Отправка: роль `email_core` заводит welcome на
+`ThreadCreated` и инициирует ответ-цепочку на `MessageAddedToThread(OUTBOUND)`,
+роль `email_outbound` шлёт письмо через Gmail; результат разнесён интеграционными
+событиями `OutboundMessage*` (прямой `XADD`, не доменный outbox). Контексты
+`negotiation` / `telegram` добавляются по шагам переноса.
 
 ## Диаграмма
 ```mermaid
@@ -33,6 +36,7 @@ graph LR
     timocom -- "Published Language" --> bus
     email -- "ACL: Gmail → IncomingMessage" --> core
     email -- "Published Language" --> bus
+    bus -- "подписка email_core / email_outbound" --> email
 ```
 
 ## Контракты событий
@@ -42,23 +46,39 @@ graph LR
 Сериализация на запись и обратное чтение фиксируют wire-формат `(event_type,
 payload)` (ADR-0006). Транспорт уже на месте: outbox-релэй публикует конверты в
 Redis Stream `domain_events`, потребители читают их consumer-группами (ADR-0008).
-Подписчиков-контекстов пока нет — они (`telegram` / `email` / `negotiation`)
-приедут на следующих шагах; колонка «Подписчик(и)» заполнится тогда.
+Первый подписчик-контекст — `email` (роль `email_core`): welcome на
+`ThreadCreated`, ответ-цепочка на `MessageAddedToThread`. Подписчики `telegram` /
+`negotiation` приедут на следующих шагах; их клетки в колонке «Подписчик(и)»
+заполнятся тогда.
 
 Поле `occurred_at` (ISO-8601, UTC) присутствует в каждом payload и в таблице ниже не
 перечисляется — оно общее.
 
 | Событие | Версия | Издатель | Подписчик(и) | Полезная нагрузка (поверх `occurred_at`) |
 |---------|--------|----------|--------------|------------------------------------------|
-| `ThreadCreated`            | v1 | `timocom` | — | `thread_id`, `offer_id` |
+| `ThreadCreated`            | v1 | `timocom` | `email` (`email_core`) | `thread_id`, `offer_id` |
 | `ThreadExternalIdSet`      | v1 | `freight-negotiation` | — | `thread_id`, `external_thread_id` |
-| `MessageAddedToThread`     | v1 | `email` | — | `thread_id`, `message_id` |
+| `MessageAddedToThread`     | v1 | `email` | `email` (`email_core`) | `thread_id`, `message_id` |
 | `NegotiationAnalysisAdded` | v1 | `freight-negotiation` | — | `thread_id`, `analysis_id`, `status` (`AnalysisVerdict`) |
 | `OfferContextCreated`      | v1 | `timocom` | — | `offer_id` |
 | `OfferLifecycleChanged`    | v1 | `freight-negotiation` | — | `offer_id`, `old_lifecycle`, `new_lifecycle` (`OfferLifecycle`) |
 | `OfferLastVerdictChanged`  | v1 | `freight-negotiation` | — | `offer_id`, `old_verdict?`, `new_verdict` (`AnalysisVerdict`) |
 | `OfferOurPriceChanged`     | v1 | `freight-negotiation` | — | `offer_id`, `old_price`, `new_price` (`OfferContextPrice`) |
 | `OfferContextHoldChanged`  | v1 | `freight-negotiation` | — | `offer_id`, `old_hold` (bool), `new_hold` (bool) |
+
+### Интеграционные события email-канала (вне доменного outbox)
+
+Граница процесса внутри контекста `email`, не доменные события: едут по тому же
+стриму `domain_events` самоописываемым конвертом, но прямым `XADD` — в доменный
+outbox/сериализатор НЕ попадают, иначе домен и сериализатор узнали бы про email
+(ADR-0011). Несут `message_id` (id доменного OUTBOUND-сообщения) во всех трёх —
+он привязывает `external_ref` и даёт идемпотентность отправки.
+
+| Событие | Издатель (роль) | Подписчик (роль) | Полезная нагрузка (поверх `occurred_at`) |
+|---------|-----------------|------------------|------------------------------------------|
+| `OutboundMessageRequested` | `email` (`email_core`) | `email` (`email_outbound`) | `thread_id`, `message_id`, `to_email`, `subject`, `body`, `in_reply_to?`, `references?`, `external_thread_id?` |
+| `OutboundMessageSent`      | `email` (`email_outbound`) | `email` (`email_core`) | `thread_id`, `message_id`, `external_thread_id`, `external_message_id`, `sent_at` |
+| `OutboundMessageFailed`    | `email` (`email_outbound`) | `email` (`email_core`) | `thread_id`, `message_id`, `reason` |
 
 > Правило DDD (PERMANENT): между контекстами — только события/ACL, без прямых
 > вызовов и без общей БД.

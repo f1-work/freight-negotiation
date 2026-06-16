@@ -132,9 +132,30 @@ class Settings(BaseSettings):
         default=100,
         description="Лимит писем за один full-resync при протухшем historyId.",
     )
+    gmail_send_max_attempts: int = Field(
+        default=5,
+        description="Сколько раз пытаться отправить письмо до OutboundMessageFailed.",
+    )
     email_relay_batch_size: int = Field(
         default=10,
         description="Размер батча outbox-релэя в email-воркере.",
+    )
+    # Consumer-группы email-шлюза поверх того же стрима domain_events (ADR-0011).
+    email_consumer_group_core: str = Field(
+        default="email_core",
+        description="Группа роли email_core (welcome-триггер + применение результата отправки).",
+    )
+    email_consumer_group_outbound: str = Field(
+        default="email_outbound",
+        description="Группа роли email_outbound (Gmail-отправка).",
+    )
+    email_consumer_name: str = Field(
+        default="email-worker",
+        description="Имя единственного consumer'а в email-группах.",
+    )
+    welcome_subject: str = Field(
+        default="Ваш грузовой оффер на TimoCom",
+        description="Статическая часть темы welcome (перед ней — [timocom_id]).",
     )
 
     @model_validator(mode="after")
