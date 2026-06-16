@@ -1,10 +1,10 @@
 """Entrypoint бот-процесса зеркала: `python -m app.telegram.worker`.
 
-Один процесс, одна `asyncio.TaskGroup`: relay-loop (outbox → Redis Stream) и
-stream-consumer (Redis → handler'ы). Все три бота — send-only; polling
-апдейтов НЕ запускается (приём нажатий/команд добавляется со стороны
-управления). На старте: `configure_logging` → проверка прав (warning, не
-fail-fast) → `XGROUP CREATE` (идемпотентно).
+Один процесс, одна `asyncio.TaskGroup`: relay-loop (outbox → Redis Stream),
+stream-consumer (Redis → handler'ы) и polling `system`-бота (гигиена топиков +
+приём нажатий ряда карточки, ADR-0015). `manager`/`customer` — send-only. На
+старте: `configure_logging` → проверка прав (warning, не fail-fast) →
+`XGROUP CREATE` (идемпотентно).
 
 Предпосылки (один раз, вручную):
   1. Создать трёх ботов у @BotFather: `system`, `manager`, `customer`.
@@ -45,6 +45,7 @@ from app.telegram.clients import build_bots
 from app.telegram.handlers import build_handlers
 from app.telegram.handlers.outbound_failed import OutboundFailedPoster
 from app.telegram.permissions import check_permissions
+from app.telegram.updates import OfferControls, build_hygiene_dispatcher
 
 
 async def main() -> None:
@@ -59,6 +60,28 @@ async def main() -> None:
 
     bots = build_bots(settings)
     await check_permissions(bots, settings.telegram_chat_id)
+
+    # Гигиена топиков: собираем id наших ботов, чтобы не удалять их собственные
+    # сообщения (зеркало manager/customer + сводки system). ADR-0015.
+    bot_identities = [
+        await raw.get_me() for raw in (bots.system_raw, bots.manager_raw, bots.customer_raw)
+    ]
+    our_bot_ids = {identity.id for identity in bot_identities}
+    hygiene_dispatcher = build_hygiene_dispatcher(
+        settings.telegram_chat_id, our_bot_ids, session_factory
+    )
+    # Приём нажатий ряда карточки [✅][❌][⏸/▶][✉️] — тот же polling `system`-бота,
+    # тип апдейта callback_query (ADR-0015).
+    controls = OfferControls(
+        chat_id=settings.telegram_chat_id,
+        system_topic_id=settings.telegram_system_topic_id,
+        session_factory=session_factory,
+        redis=redis,
+        system_bot=bots.system,
+        event_stream=settings.event_stream,
+        lock_ttl=settings.manual_analysis_lock_ttl,
+    )
+    hygiene_dispatcher.callback_query.register(controls.on_callback)
 
     publisher = EventStreamPublisher(redis, settings.event_stream)
     relay = OutboxRelay(session_factory, publisher, batch_size=settings.telegram_relay_batch_size)
@@ -90,6 +113,7 @@ async def main() -> None:
         await run_until_shutdown(
             relay.run_forever(),
             consumer.run_forever(),
+            hygiene_dispatcher.start_polling(bots.system_raw, handle_signals=False),
         )
     finally:
         await bots.close()

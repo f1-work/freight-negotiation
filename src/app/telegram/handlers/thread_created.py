@@ -22,7 +22,7 @@ from app.platform.db.engine import session_scope
 from app.platform.persistence.offers import OfferContextRepository
 from app.telegram.links import TelegramLinkRepository
 from app.telegram.protocols import BotClient
-from app.telegram.render import build_topic_title, render_offer_card
+from app.telegram.render import build_offer_controls_markup, build_topic_title, render_offer_card
 from domain.aggregates import OfferContext
 from domain.events import DomainEvent, ThreadCreated
 
@@ -78,7 +78,9 @@ class ThreadCreatedHandler:
 
         # --- Шаг 2: опубликовать карточку (если ещё нет) ---
         if card_message_id is None:
-            card_message_id = await self._bot.send_message(message_thread_id, card)
+            card_message_id = await self._bot.send_message(
+                message_thread_id, card, build_offer_controls_markup(offer)
+            )
             async with session_scope(self._session_factory) as session:
                 await TelegramLinkRepository(session).set_card_message_id(
                     event.thread_id, card_message_id
