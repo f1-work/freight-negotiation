@@ -12,9 +12,11 @@ Gmail-ящик, каждое входящее письмо анализируе�
 > async-движок БД + `session_scope`), ORM-схема (модели пяти таблиц + миграция
 > `0001_initial`) и слой персистентности: мапперы домен ↔ строки, репозитории офферов
 > и тредов (UPSERT + запись событий в outbox, ADR-0006; row-lock `FOR UPDATE`,
-> ADR-0017) с тестами на реальном PostgreSQL (ADR-0009). Шина событий и контексты
-> приложения (timocom/email/negotiation/telegram/api) добавляются в следующих
-> коммитах; разделы README и `ARCHITECTURE.md` растут вместе с кодом.
+> ADR-0017) с тестами на реальном PostgreSQL (ADR-0009) и шина доменных событий:
+> outbox-релэй (`FOR UPDATE SKIP LOCKED`) → Redis Stream → потребитель с DLQ
+> (ADR-0008). Контексты приложения (timocom/email/negotiation/telegram/api)
+> добавляются в следующих коммитах; разделы README и `ARCHITECTURE.md` растут
+> вместе с кодом.
 
 ## Стек
 
@@ -41,10 +43,12 @@ uv run ruff format --check src tests scripts
 uv run mypy src
 ```
 
-Инфраструктурным тестам (`tests/infrastructure/`) нужен запущенный PostgreSQL и
-переменная `TEST_DATABASE_URL` (в `.env.example` уже задана); они накатывают
-схему через alembic на отдельную БД `freight_negotiation_test` (ADR-0009). Без
-поднятого `docker compose` эти тесты упадут с понятным сообщением.
+Инфраструктурным тестам (`tests/infrastructure/`) нужны запущенные PostgreSQL и
+Redis: `TEST_DATABASE_URL` (схема накатывается alembic'ом на отдельную БД
+`freight_negotiation_test`, ADR-0009) и `TEST_REDIS_URL` (тесты транспорта,
+ADR-0008) — обе заданы в `.env.example`. Без `TEST_REDIS_URL` тесты транспорта
+пропускаются; без поднятого `docker compose` БД-тесты упадут с понятным
+сообщением.
 
 То же гоняет CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) на каждый
-push/PR — там PostgreSQL поднимается service-контейнером.
+push/PR — там PostgreSQL и Redis поднимаются service-контейнерами.

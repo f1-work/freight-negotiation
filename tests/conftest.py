@@ -24,6 +24,7 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 
@@ -50,6 +51,13 @@ def test_database_url(settings: Settings) -> str:
             "в окружении или .env."
         )
     return settings.test_database_url
+
+
+@pytest.fixture(scope="session")
+def test_redis_url(settings: Settings) -> str:
+    if not settings.test_redis_url:
+        pytest.skip("Для тестов транспорта нужно задать TEST_REDIS_URL в окружении или .env.")
+    return settings.test_redis_url
 
 
 async def _drop_schema(url: str) -> None:
@@ -111,3 +119,14 @@ async def db_session(db_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
 
     async with db_engine.begin() as conn:
         await conn.execute(text(f"TRUNCATE {_CORE_TABLES} RESTART IDENTITY CASCADE"))
+
+
+@pytest_asyncio.fixture(loop_scope="session")
+async def redis_client(test_redis_url: str) -> AsyncIterator[Redis]:
+    """Чистый Redis на тест: FLUSHDB до и aclose после. Реальный Redis (не fakeredis)."""
+    client: Redis = Redis.from_url(test_redis_url, decode_responses=True)
+    await client.flushdb()
+    try:
+        yield client
+    finally:
+        await client.aclose()
