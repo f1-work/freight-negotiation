@@ -50,7 +50,7 @@ class GmailInboundRawModel(Base):
         server_default=sa.func.now(),
     )
 
-    # Row-level audit-таймстампы (ADR-0003).
+    # Row-level audit-таймстампы.
     created_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True),
         nullable=False,
