@@ -8,7 +8,7 @@
 - Карта контекстов и контракты событий → `diagrams/context-map.md`
 - Решения (ADR) по тегам → `adr/INDEX.md`
 - Термины (ubiquitous language) → `glossary.md`
-- Границы/инварианты каждого контекста → `../src/<context>/CLAUDE.md`
+- Границы/инварианты каждого контекста → `../src/app/<context>/CLAUDE.md`
 
 Полосы документации и кто во что пишет — см. PERMANENT-блок в `../CLAUDE.md`.
 

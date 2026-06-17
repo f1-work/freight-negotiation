@@ -5,11 +5,10 @@
 сущностями / value object'ами и этими строками. Такое разделение оставляет
 домен свободным от ORM-вопросов, а схему — от доменных инвариантов.
 
-Каждая таблица несёт row-level audit-колонки ``created_at`` / ``updated_at``
-(ADR-0003). Там, где домен уже даёт бизнес-таймстампы (например,
-``Thread.created_at``, ``Message.created_at``), они закрывают требование
-напрямую. В остальных случаях колонки управляются БД через ``server_default``
-и ``onupdate``.
+Каждая таблица несёт row-level audit-колонки ``created_at`` / ``updated_at``.
+Там, где домен уже даёт бизнес-таймстампы (например, ``Thread.created_at``,
+``Message.created_at``), они закрывают требование напрямую. В остальных
+случаях колонки управляются БД через ``server_default`` и ``onupdate``.
 """
 
 from __future__ import annotations
@@ -148,7 +147,7 @@ class OfferContextModel(Base):
         nullable=True,
     )
 
-    # Row-level audit-таймстампы (ADR-0003).
+    # Row-level audit-таймстампы.
     created_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True),
         nullable=False,
@@ -177,8 +176,7 @@ class ThreadModel(Base):
     """Строка-представление агрегата ``Thread``.
 
     ``created_at`` / ``updated_at`` — это бизнес-таймстампы из домена
-    (управляются самим ``Thread``, не БД). Они же закрывают требование
-    ADR-0003 к row-level audit — один набор колонок на обе роли.
+    (управляются самим ``Thread``, не БД).
     """
 
     __tablename__ = "threads"
@@ -220,8 +218,7 @@ class ThreadModel(Base):
 class MessageModel(Base):
     """Строка-представление сущности ``Message`` внутри Thread.
 
-    Сообщения практически append-only; ``updated_at`` существует только
-    чтобы удовлетворить требование ADR-0003 и в норме совпадает с
+    Сообщения практически append-only; ``updated_at`` в норме совпадает с
     ``created_at``.
     """
 
@@ -259,7 +256,7 @@ class MessageModel(Base):
         nullable=True,
     )
 
-    # Row-level audit-таймстамп (ADR-0003).
+    # Row-level audit-таймстамп.
     updated_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True),
         nullable=False,
@@ -301,8 +298,7 @@ class MessageModel(Base):
 class NegotiationAnalysisModel(Base):
     """Строка-представление сущности ``NegotiationAnalysis``.
 
-    Append-only на практике; ``updated_at`` существует только чтобы
-    удовлетворить требование ADR-0003.
+    Append-only на практике; ``updated_at`` фиксирует time of last write.
     """
 
     __tablename__ = "negotiation_analyses"
@@ -346,7 +342,7 @@ class NegotiationAnalysisModel(Base):
         nullable=False,
     )
 
-    # Row-level audit-таймстамп (ADR-0003).
+    # Row-level audit-таймстамп.
     updated_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True),
         nullable=False,
@@ -400,7 +396,7 @@ class OutboxEventModel(Base):
         nullable=True,
     )
 
-    # Row-level audit-таймстамп (ADR-0003). Для строк outbox отслеживает
+    # Row-level audit-таймстамп. Для строк outbox отслеживает
     # единственное изменение, которое с ними происходит — выставление
     # ``sent_at`` из NULL в таймстамп со стороны релэя.
     updated_at: Mapped[datetime] = mapped_column(

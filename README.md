@@ -92,8 +92,9 @@ DDD: чистый домен (`src/domain`) + приложение (`src/app`). 
   stream-consumer, логирование.
 - [src/app/](src/app/) — контексты `timocom` / `email` / `negotiation` /
   `telegram` / `api`.
-- [docs/adr/INDEX.md](docs/adr/INDEX.md) — архитектурные решения;
-  [docs/glossary.md](docs/glossary.md) — термины;
+- [docs/INDEX.md](docs/INDEX.md) — указатель по всей документации (точка входа).
+  Ключевое напрямую: [docs/adr/INDEX.md](docs/adr/INDEX.md) — архитектурные
+  решения; [docs/glossary.md](docs/glossary.md) — термины;
   [docs/diagrams/context-map.md](docs/diagrams/context-map.md) — карта контекстов.
 - [scripts/](scripts/) — `init_streams` (consumer-группы) и dev-скрипты
   (`reset_dev.sh` / `stop_dev.sh` / `clean_dev.py`).
@@ -102,7 +103,7 @@ DDD: чистый домен (`src/domain`) + приложение (`src/app`). 
 
 Python 3.12 · uv · FastAPI + uvicorn · PostgreSQL (asyncpg + SQLAlchemy async,
 миграции alembic) · Redis (Streams) · pydantic · structlog · OpenAI · aiogram ·
-Gmail API. Подробнее — `ARCHITECTURE.md`.
+Gmail API. Подробнее — [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Быстрый старт (dev)
 
@@ -126,7 +127,7 @@ uv run python -m app.telegram.worker # и остальные процессы �
 docker compose --profile app up -d
 ```
 
-Поднимает миграции и init-streams (одноразовые), затем четыре воркера и api под
+Поднимает миграции и init-streams, затем четыре воркера и api под
 `restart: unless-stopped`. Конфиг берётся из `.env`; `DATABASE_URL` и `REDIS_URL`
 внутри сети compose перекрываются автоматически.
 

@@ -75,7 +75,7 @@ application-слой забирает события через `pull_events` и
 ORM — это не домен: мапперы (`app/platform/persistence/mappers.py`) переводят
 домен ↔ строки. Ключевые решения схемы: имена констрейнтов через
 `NAMING_CONVENTION` (ADR-0001); audit-колонки `created_at` / `updated_at` на
-каждой таблице (ADR-0003); составные value object'ы как `JSONB` (ADR-0004);
+каждой таблице; составные value object'ы как `JSONB` (ADR-0004);
 доменные `StrEnum` как native PostgreSQL `ENUM` (ADR-0005).
 
 Репозитории тестируются на реальном PostgreSQL (`tests/infrastructure/`): чистая
@@ -101,49 +101,52 @@ ORM — это не домен: мапперы (`app/platform/persistence/mapper
   из той же точки (same-origin). Тонкая граница: Pydantic-схема валидирует
   wire-формат на входе, доступ к данным — через репозиторий timocom. Доменных событий
   не публикует и не потребляет.
-- `email` — Gmail-шлюз (ACL-адаптер, ADR-0011): домен про Gmail не знает. Приём:
-  инкрементальное чтение входящих через History API (watermark в Redis,
-  full-resync при протухании), двухстадийная очистка тела (Stage 1 — Gmail-маппер,
-  Stage 2 — вычитание известного прошлого треда), гард self-ingest, сохранение
-  raw+cleaned в `gmail_inbound_raw` для replay, и доменный `MessageProcessingService`
-  (дедуп; входящее не создаёт `Thread`). Отправка двумя ролями-consumer'ами над тем
-  же стримом: `email_core` заводит welcome на `ThreadCreated` и инициирует
-  ответ-цепочку на `MessageAddedToThread(OUTBOUND)` (RFC `In-Reply-To`/`References`
-  по `Message-ID` входящего), `email_outbound` шлёт письмо через Gmail с
-  `SETNX`-гардом от дабл-сенда. Отправка неидемпотентна, поэтому «send» и применение
-  результата к `Thread` разнесены интеграционными событиями `OutboundMessage*`
-  (прямой `XADD`, не доменный outbox). `email_core` также слушает `ManualAnalysisRequested`
-  (✉️): если переписка не началась (нет INBOUND, welcome без `external_ref`), переотправляет
-  welcome тем же `message_id`. Consumer-группы заводит `scripts/init_streams.py` на хвосте
-  стрима до старта продюсеров (ADR-0008).
-- `negotiation` — LLM-анализ переписки (consumer-группы `negotiation` и
-  `negotiation_manual` над тем же стримом). На `MessageAddedToThread(INBOUND)` зовёт
-  OpenAI через доменный порт `NegotiationAnalyzer` (ACL-адаптер `llm/`: клиент SDK,
-  сборка промта, парсинг строгого JSON с консервативным фолбэком), пишет
-  `NegotiationAnalysis` и по детерминированной send-policy создаёт OUTBOUND-ответ — всё
-  одним `Thread.save`. LLM-вызов вне транзакции (медленный), запись — в транзакции;
-  идемпотентность по `message_id`. Пауза менеджера: гейт `on_hold` на триггере анализа +
-  send-time re-check в транзакции persist (ADR-0013). Вердикт «нужен менеджер»
-  (`HOLD_TRIGGER`) → авто-Hold + подавление ответа; на `NegotiationAnalysisAdded`
-  `OfferVerdictApplier` применяет вердикт к офферу (`last_verdict` + терминальный
-  lifecycle, ADR-0014/0018). Ручной запуск ✉️ (`ManualAnalysisRequested`,
-  `negotiation_manual`) гоняет тот же анализ вопреки паузе/статусу, под Redis-замком от
-  дабл-сенда. Запуск ✉️ и терминальные вердикты ✅/❌ инициирует Telegram-управление
-  (ADR-0015).
-- `telegram` — зеркало + управление переговорами (ACL, ADR-0012/0015; consumer-группа
-  `telegram` над тем же стримом). Три бота (`system`/`manager`/`customer`). Зеркало
-  (send-only): `ThreadCreated` → топик + закреплённая карточка (рендер из `OfferContext`)
-  с рядом кнопок; `MessageAddedToThread` → лента (INBOUND ботом `customer`, OUTBOUND ботом
-  `manager`); `NegotiationAnalysisAdded` → сводка в System-топик; `OutboundMessageFailed`
-  (raw, ADR-0011) → запись об отказе отправки. Управление (ADR-0015, polling `system`-бота
-  в той же `TaskGroup`): ряд кнопок карточки `[✅][❌][⏸/▶][✉️]` — терминальные вердикты и
-  Hold через агрегат (`OfferControls.on_callback`), ✉️ публикует `ManualAnalysisRequested`;
-  гигиена топиков (удалить чужое) и «число → `our_price`» — app-политика на входе апдейта;
-  на `Offer*Changed` fan-out handler'ы правят заголовок/карточку/кнопки и пишут в
-  System-топик; закрытие топика — app-действие на кнопке ❌. Связи «тред↔топик↔карточка» и
-  «сообщение↔зеркало» — инфраструктурные таблицы `telegram_links` / `telegram_message_links`
-  (домен о них не знает; чекпоинты resume-ladder, дедуп по `thread_id`/`message_id`).
-  Внешний вызов вне транзакции, чекпоинт — сразу после; flood control — `RetryingBot`.
+- `email` — **Gmail-шлюз** (ACL-адаптер, ADR-0011): домен про Gmail не знает. Две
+  стороны:
+  - *Приём.* Инкрементальное чтение через History API (watermark в Redis, full-resync
+    при протухании) → двухстадийная очистка тела (Gmail-маппер, затем вычитание
+    известного прошлого треда) → гард self-ingest → сохранение raw+cleaned в
+    `gmail_inbound_raw` для replay → доменный `MessageProcessingService` (дедуп; входящее
+    не создаёт `Thread`).
+  - *Отправка* — две роли-consumer'а над тем же стримом. `email_core` заводит welcome на
+    `ThreadCreated` и ответ-цепочку на `MessageAddedToThread(OUTBOUND)` (RFC
+    `In-Reply-To`/`References` по `Message-ID` входящего); `email_outbound` шлёт через
+    Gmail под `SETNX`-гардом. Отправка неидемпотентна, поэтому «send» и запись результата
+    в `Thread` разнесены интеграционными `OutboundMessage*` (прямой `XADD`, не outbox).
+  - *Ручной ✉️.* `email_core` слушает `ManualAnalysisRequested`: если переписка не
+    началась, переотправляет welcome тем же `message_id`. Consumer-группы заводит
+    `scripts/init_streams.py` на хвосте стрима до старта продюсеров (ADR-0008).
+- `negotiation` — **LLM-анализ переписки** (consumer-группы `negotiation` и
+  `negotiation_manual` над тем же стримом):
+  - *Анализ.* На `MessageAddedToThread(INBOUND)` зовёт OpenAI через доменный порт
+    `NegotiationAnalyzer` (ACL-адаптер `llm/`: клиент SDK, сборка промта, парсинг строгого
+    JSON с консервативным фолбэком), пишет `NegotiationAnalysis` и по детерминированной
+    send-policy создаёт OUTBOUND-ответ — всё одним `Thread.save`. LLM-вызов вне транзакции
+    (медленный), запись — в транзакции; идемпотентность по `message_id`.
+  - *Пауза менеджера.* Гейт `on_hold` на триггере анализа + send-time re-check в
+    транзакции persist (ADR-0013).
+  - *Вердикты.* «Нужен менеджер» (`HOLD_TRIGGER`) → авто-Hold + подавление ответа; на
+    `NegotiationAnalysisAdded` `OfferVerdictApplier` применяет вердикт к офферу
+    (`last_verdict` + терминальный lifecycle, ADR-0014/0018).
+  - *Ручной ✉️.* `ManualAnalysisRequested` (`negotiation_manual`) гоняет тот же анализ
+    вопреки паузе/статусу, под Redis-замком от дабл-сенда. Запуск ✉️ и терминальные
+    вердикты ✅/❌ инициирует Telegram-управление (ADR-0015).
+- `telegram` — **зеркало + управление переговорами** (ACL, ADR-0012/0015; consumer-группа
+  `telegram` над тем же стримом). Три бота (`system`/`manager`/`customer`):
+  - *Зеркало (send-only).* `ThreadCreated` → топик + закреплённая карточка (рендер из
+    `OfferContext`) с рядом кнопок; `MessageAddedToThread` → лента (INBOUND ботом
+    `customer`, OUTBOUND ботом `manager`); `NegotiationAnalysisAdded` → сводка в
+    System-топик; `OutboundMessageFailed` (raw, ADR-0011) → запись об отказе отправки.
+  - *Управление* (ADR-0015, polling `system`-бота в той же `TaskGroup`). Ряд кнопок
+    карточки `[✅][❌][⏸/▶][✉️]` — терминальные вердикты и Hold через агрегат
+    (`OfferControls.on_callback`), ✉️ публикует `ManualAnalysisRequested`; гигиена топиков
+    (удалить чужое) и «число → `our_price`» — app-политика на входе апдейта; на
+    `Offer*Changed` fan-out handler'ы правят заголовок/карточку/кнопки и пишут в
+    System-топик; закрытие топика — app-действие на кнопке ❌.
+  - *Связи и устойчивость.* «тред↔топик↔карточка» и «сообщение↔зеркало» —
+    инфраструктурные таблицы `telegram_links` / `telegram_message_links` (домен о них не
+    знает; чекпоинты resume-ladder, дедуп по `thread_id`/`message_id`). Внешний вызов вне
+    транзакции, чекпоинт — сразу после; flood control — `RetryingBot`.
 
 ## Рантайм и запуск
 

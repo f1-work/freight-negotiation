@@ -43,7 +43,7 @@ class TimocomSearchFilterModel(Base):
 
     filters: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
 
-    # Row-level audit-таймстампы (ADR-0003).
+    # Row-level audit-таймстампы.
     created_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True),
         nullable=False,
