@@ -41,7 +41,7 @@ jobs:
           --health-retries 10
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # Major-алиаса v8 у setup-uv нет — пиним точный тег.
       - uses: astral-sh/setup-uv@v8.2.0
